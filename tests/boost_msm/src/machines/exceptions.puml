@@ -1,0 +1,22 @@
+' Boost.MSM: test/Backmp11Exceptions.cpp, without start_stop: the root has no entry and exit actions.
+' Exceptions are panics. `backmp11` changes the state right after the exit actions of the old state,
+' `plantstate` and the older back-ends only after the entry actions of the new one. So after a
+' panic, the old state is still active.
+@startuml Exceptions
+    [*]          -> MyState
+    ShortState   -> AlwaysThrowingState
+    MyState      -> ShortState   : TriggerCompletionTransition
+    MyState      -> MyOtherState : TriggerException / my_action [my_guard]
+    MyOtherState -> MyState      : TriggerException / my_action [my_guard]
+
+    MyState      : entry enter_my_state
+    MyState      : exit exit_my_state
+    MyState      : flag InMyState
+    MyOtherState : entry enter_my_other_state
+    MyOtherState : exit exit_my_other_state
+    MyOtherState : flag InMyOtherState
+    ShortState   : flag InShortState
+
+    AlwaysThrowingState : entry always_throw
+    AlwaysThrowingState : flag InAlwaysThrowingState
+@enduml

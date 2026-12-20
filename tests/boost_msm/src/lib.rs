@@ -48,6 +48,7 @@ pub mod defer_and_message_queue2;
 pub mod defer_in_two_regions;
 pub mod deferred;
 pub mod entry_exit;
+pub mod exceptions;
 pub mod heapless;
 pub mod kleene_deferred;
 pub mod many_defer_transitions;
