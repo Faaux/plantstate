@@ -96,26 +96,6 @@ fn main() {
 
 Actions, entry and exit can post events with `queue.post(Stop)`. A posted event is processed after the current one is done, but before `process_event` returns. Posting is all the queue offers, so an action can never re-enter the state machine in the middle of a transition. This is also how one region influences another.
 
-## Using a state machine
-
-| Call | Effect |
-|---|---|
-| `StateMachine::new(context)` | Enters the initial states. There is no "not started" state. |
-| `process_event(event)` | Processes the event and everything posted because of it. Returns an `Outcome`. |
-| `is_flag_set::<player::Spinning>()` | True if any active state has the flag. |
-| `player.disc` | The context is reachable directly. |
-
-`Outcome` describes the event that was passed in, not the ones posted along the way:
-
-| Outcome | Meaning |
-|---|---|
-| `Handled` | A transition was taken in at least one region. |
-| `Deferred` | No region handled it and at least one deferred it. |
-| `GuardRejected` | There were transitions, but guards rejected all of them. |
-| `Unhandled` | No active state has a transition for it. |
-
-`Hooks::on_unhandled` is called for every unhandled event, including posted and retried ones. It is not called when a guard rejected the event.
-
 ## Diagram syntax
 
 | Syntax | Meaning |
@@ -185,31 +165,6 @@ An event that two regions defer is stored once, and there is a single queue for 
 
 A composite state `Playing` gets its own module, `player::playing`, so two composite states can both contain an `Idle`. Dispatch is one `match` per region on state and event. The transitions for a state and an event are a function such as `stopped_on_play`, with their diagram lines as its doc comment.
 
-## Logging
-
-With the feature `tracing`, the state machine logs what it does with [tracing](https://crates.io/crates/tracing). Without it, the calls compile to nothing.
-
-```toml
-[dependencies]
-plantstate = { version = "0.1", features = ["tracing"] }
-```
-
-Everything is logged with the target `plantstate`, whichever module the state machine is in. `RUST_LOG=plantstate=debug` turns it on:
-
-```text
-DEBUG process_event{machine=Player event=Play}: plantstate: Stopped -> Playing : Play / start_motor [has_disc]
-DEBUG process_event{machine=Player event=Next}: plantstate: Paused -> Paused : -Next / defer
-DEBUG process_event{machine=Player event=Next}: plantstate: deferred
-DEBUG process_event{machine=Player event=Fault}:posted{event=Stop}: plantstate: Playing -> Stopped : Stop / stop_motor
-```
-
-| Level | What is logged |
-|---|---|
-| `DEBUG` | Every transition taken, as its line in the diagram. Every event which is deferred, rejected by a guard or unhandled. |
-| `TRACE` | Entering and leaving each state |
-
-Every event passed to `process_event` gets a span with the names of the state machine and the event. Posted and retried events get a span within it, `posted` or `retry`, and the initial entry gets `start`. So `RUST_LOG='plantstate[{machine=Player}]=trace'` shows a single state machine.
-
 ## Limits
 
 - One state machine per context type.
@@ -224,6 +179,24 @@ Not supported yet, the build fails with an error for each of these:
 - `[*] -> A : / action`. Use an entry action of `A` instead.
 - History, choice, fork and join
 
+## Logging
+
+With the feature `tracing`, the state machine logs what it does with [tracing](https://crates.io/crates/tracing). Without it, the calls compile to nothing.
+
+```toml
+[dependencies]
+plantstate = { version = "0.1", features = ["tracing"] }
+```
+
+Everything is logged with the target `plantstate`, whichever module the state machine is in. `RUST_LOG=plantstate=debug` turns it on.
+
+| Level | What is logged |
+|---|---|
+| `DEBUG` | Every transition taken, as its line in the diagram. Every event which is deferred, rejected by a guard or unhandled. |
+| `TRACE` | Entering and leaving each state |
+
+Every event passed to `process_event` gets a span with the names of the state machine and the event. Posted and retried events get a span within it, `posted` or `retry`, and the initial entry gets `start`. So `RUST_LOG='plantstate[{machine=Player}]=trace'` shows a single state machine.
+
 ## Crates
 
 | Crate | Role |
@@ -237,7 +210,6 @@ Not supported yet, the build fails with an error for each of these:
 Licensed under the [Apache License, Version 2.0](https://github.com/Faaux/plantstate/blob/main/LICENSE).
 
 The tests in `tests/boost_msm` are ported from Boost.MSM and are under the Boost Software License 1.0.
-
 
 ## AI-Usage
 
