@@ -2,7 +2,7 @@
 use {{module_name name}}::{{name}}States as {{name}};
 {{/each}}
 
-// --- States of {{name}}
+{{!-- The states of {{name}} --}}
 
 {{#each simple_states}}
 struct {{name}};
@@ -70,12 +70,14 @@ impl {{name}} {
 
 {{/each}}
 {{#each regions}}
-// --- Region {{@index}} of {{../name}}
+{{!-- Region {{@index}} of {{../name}} --}}
 
 impl {{../name}}Region{{@index}} {
+    {{#if composite_names}}
+    /// Children first. The state itself only gets the event if they did not consume it.
+    {{/if}}
     fn dispatch(&mut self, {{> parameters}}) -> Reaction {
         {{#if composite_names}}
-        // Children first. The state itself only gets the event if they did not consume it.
         let children = match self {
             {{#each composite_names}}
             Self::{{this}}(state) => state.dispatch(context, event, queue),
@@ -127,6 +129,21 @@ impl {{../name}}Region{{@index}} {
     {{/each}}
     {{#each dispatch_entries}}
 
+    /// ```text
+    {{#each transitions}}
+    /// {{diagram_line}}
+    {{/each}}
+    /// ```
+    {{#if unreachable}}
+    ///
+    /// Never taken, as a transition above has no guard:
+    ///
+    /// ```text
+    {{#each unreachable}}
+    /// {{this}}
+    {{/each}}
+    /// ```
+    {{/if}}
     fn {{module_name state}}_on_{{module_name event}}(
         &mut self,
         context: &mut {{@root.name}},
@@ -137,7 +154,6 @@ impl {{../name}}Region{{@index}} {
         queue: &mut {{@root.name}}Queue,
     ) -> Reaction {
         {{#each transitions}}
-        // {{diagram_line}}
         {{#if condition}}
         if {{condition}} {
             {{> transition}}
@@ -146,9 +162,6 @@ impl {{../name}}Region{{@index}} {
         {{else}}
         {{> transition}}
         {{/if}}
-        {{/each}}
-        {{#each unreachable}}
-        // Never taken, the transition above has no guard: {{this}}
         {{/each}}
         {{#if can_reject}}
         Reaction::REJECTED

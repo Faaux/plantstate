@@ -4,26 +4,23 @@ pub use {{module_name name}}::{
     {{name}}Event, {{name}}Machine, {{name}}Queue,
 };
 
-#[allow(
-    unused_imports,
-    unused_variables,
-    unreachable_patterns,
-    private_interfaces, // the types of the user do not have to be `pub`
-)]
+#[allow(unused_imports, unused_variables, unreachable_patterns)]
+#[allow(private_interfaces, reason = "the types of the user do not have to be `pub`")]
 pub mod {{module_name name}} {
-    // The context, events, actions and guards.
+    {{!-- The context, events, actions and guards. --}}
     use super::*;
     use ::plantstate::{Context, Flag, Hooks, Outcome, Queue, Reaction, StateMachine};
 
-    // Root StateMachine
+    /// Adds `process_event` to `StateMachine<{{name}}>`.
     pub trait {{name}}Machine {
         fn process_event(&mut self, event: impl Into<{{name}}Event>) -> Outcome;
     }
 
     impl {{name}}Machine for StateMachine<{{name}}> {
+        /// Continues in `{{name}}States::dispatch`.
         fn process_event(&mut self, event: impl Into<{{name}}Event>) -> Outcome {
             let event = event.into();
-            self.run(event) // continues in `{{name}}States::dispatch`
+            self.run(event)
         }
     }
 
