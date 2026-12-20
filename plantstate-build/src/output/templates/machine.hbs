@@ -9,6 +9,7 @@ struct {{name}};
 {{/each}}
 
 {{#each regions}}
+#[allow(clippy::enum_variant_names, reason = "the variants are the states of the diagram")]
 enum {{../name}}Region{{@index}} {
     {{#each states}}
     {{this}}({{this}}),
@@ -76,37 +77,47 @@ impl {{name}} {
 {{#each regions}}
 {{!-- Region {{@index}} of {{../name}} --}}
 
+{{#*inline "children"}}
+match self {
+    {{#each composite_names}}
+    Self::{{this}}(state) => state.dispatch(context, event, queue),
+    {{/each}}
+    _ => Reaction::UNHANDLED,
+}
+{{/inline}}
+{{#*inline "own"}}
+match (&*self, event) {
+    {{#each dispatch_entries}}
+    (Self::{{state}}(_), {{@root.name}}Event::{{event}}{{#if payload}}(payload){{/if}}) => {
+        self.{{module_name state}}_on_{{module_name event}}(context, event, {{#if payload}}payload, {{/if}}queue)
+    }
+    {{/each}}
+    _ => Reaction::UNHANDLED,
+}
+{{/inline}}
 impl {{../name}}Region{{@index}} {
-    {{#if composite_names}}
+    {{#if composite_names}}{{#if dispatch_entries}}
     /// Children first. The state itself only gets the event if they did not consume it.
-    {{/if}}
+    {{/if}}{{/if}}
     fn dispatch(&mut self, {{> parameters}}) -> Reaction {
+        {{!-- Without composite states or without transitions, the parts which would do nothing are
+        left out, as clippy warns about them. --}}
         {{#if composite_names}}
-        let children = match self {
-            {{#each composite_names}}
-            Self::{{this}}(state) => state.dispatch(context, event, queue),
-            {{/each}}
-            _ => Reaction::UNHANDLED,
-        };
+        {{#if dispatch_entries}}
+        let children = {{> children}};
         if children.is_consumed() {
             return children;
         }
 
-        let own = match (&*self, event) {
-        {{else}}
-        match (&*self, event) {
-        {{/if}}
-            {{#each dispatch_entries}}
-            (Self::{{state}}(_), {{@root.name}}Event::{{event}}{{#if payload}}(payload){{/if}}) => {
-                self.{{module_name state}}_on_{{module_name event}}(context, event, {{#if payload}}payload, {{/if}}queue)
-            }
-            {{/each}}
-            _ => Reaction::UNHANDLED,
-        {{#if composite_names}}
-        };
+        let own = {{> own}};
         children.merge(own)
         {{else}}
-        }
+        {{> children}}
+        {{/if}}
+        {{else if dispatch_entries}}
+        {{> own}}
+        {{else}}
+        Reaction::UNHANDLED
         {{/if}}
     }
 
@@ -120,15 +131,19 @@ impl {{../name}}Region{{@index}} {
     {{#each flags}}
 
     fn is_{{module_name name}}(&self) -> bool {
+        {{#if composite_names}}
         match self {
-            {{#each states}}
-            Self::{{this}}(_) => true,
-            {{/each}}
+            {{#if states}}
+            {{#each states}}{{#unless @first}} | {{/unless}}Self::{{this}}(_){{/each}} => true,
+            {{/if}}
             {{#each composite_names}}
             Self::{{this}}(state) => state.is_{{module_name ../name}}(),
             {{/each}}
             _ => false,
         }
+        {{else}}
+        matches!(self, {{#each states}}{{#unless @first}} | {{/unless}}Self::{{this}}(_){{/each}})
+        {{/if}}
     }
     {{/each}}
     {{#each dispatch_entries}}

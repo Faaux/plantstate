@@ -92,9 +92,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@clippy
-      # Only the published crates, as the generated code in the tests and the example still has
-      # clippy warnings.
-      - run: cargo clippy --package plantstate --package plantstate-puml --package plantstate-build --all-targets --all-features -- -Dclippy::all
+      - run: cargo clippy --workspace --all-targets --all-features -- -Dclippy::all
 
   outdated:
     name: Outdated
