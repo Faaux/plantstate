@@ -10,3 +10,6 @@ tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
 
 [build-dependencies]
 plantstate-build = { path = "../../plantstate-build" }
+
+[lints]
+workspace = true

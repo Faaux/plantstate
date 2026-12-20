@@ -10,3 +10,6 @@ plantstate = { path = "../../plantstate" }
 
 [build-dependencies]
 plantstate-build = { path = "../../plantstate-build" }
+
+[lints]
+workspace = true

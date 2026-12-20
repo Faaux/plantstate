@@ -13,3 +13,6 @@ categories = ["parser-implementations"]
 [dependencies]
 nom = "8.0.0"
 unicode-ident = "1.0"
+
+[lints]
+workspace = true

@@ -17,3 +17,6 @@ prettyplease = "0.3.0"
 serde = { version = "1.0.230", features = ["derive"] }
 syn = { version = "3.0.10", default-features = false, features = ["full", "parsing"] }
 thiserror = "2.0.21"
+
+[lints]
+workspace = true
