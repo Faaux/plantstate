@@ -1,0 +1,168 @@
+{{#each composites}}
+use {{module_name name}}::{{name}}States as {{name}};
+{{/each}}
+
+// --- States of {{name}}
+
+{{#each simple_states}}
+struct {{name}};
+{{/each}}
+
+{{#each regions}}
+enum {{../name}}Region{{@index}} {
+    {{#each states}}
+    {{this}}({{this}}),
+    {{/each}}
+}
+
+{{/each}}
+pub struct {{name}}States {
+    {{#each regions}}
+    region_{{@index}}: {{../name}}Region{{@index}},
+    {{/each}}
+}
+
+impl {{name}}States {
+    /// Outer to inner, regions top to bottom.
+    pub fn enter({{> parameters}}) -> Self {
+        {{> behaviors entry}}
+        Self {
+            {{#each regions}}
+            region_{{@index}}: {{../name}}Region{{@index}}::{{initial}}({{initial}}::enter(context, event, queue)),
+            {{/each}}
+        }
+    }
+
+    /// Exact reverse of `enter`.
+    pub fn exit(&mut self, {{> parameters}}) {
+        {{#each exit_order}}
+        self.region_{{this}}.exit(context, event, queue);
+        {{/each}}
+        {{> behaviors exit}}
+    }
+
+    /// Every region gets the event, top to bottom.
+    pub fn dispatch(&mut self, {{> parameters}}) -> Reaction {
+        Reaction::UNHANDLED
+            {{#each regions}}
+            .merge(self.region_{{@index}}.dispatch(context, event, queue))
+            {{/each}}
+    }
+    {{#each flags}}
+
+    pub fn is_{{module_name name}}(&self) -> bool {
+        {{#each regions}}{{#unless @first}} || {{/unless}}self.region_{{this}}.is_{{module_name ../name}}(){{/each}}
+    }
+    {{/each}}
+}
+
+{{#each simple_states}}
+impl {{name}} {
+    fn enter({{> parameters}}) -> Self {
+        {{> behaviors entry}}
+        Self
+    }
+
+    fn exit(&mut self, {{> parameters}}) {
+        {{> behaviors exit}}
+    }
+}
+
+{{/each}}
+{{#each regions}}
+// --- Region {{@index}} of {{../name}}
+
+impl {{../name}}Region{{@index}} {
+    fn dispatch(&mut self, {{> parameters}}) -> Reaction {
+        {{#if composite_names}}
+        // Children first. The state itself only gets the event if they did not consume it.
+        let children = match self {
+            {{#each composite_names}}
+            Self::{{this}}(state) => state.dispatch(context, event, queue),
+            {{/each}}
+            _ => Reaction::UNHANDLED,
+        };
+        if children.is_consumed() {
+            return children;
+        }
+
+        let own = match (&*self, event) {
+        {{else}}
+        match (&*self, event) {
+        {{/if}}
+            {{#each dispatch_entries}}
+            (Self::{{state}}(_), {{@root.name}}Event::{{event}}{{#if payload}}(payload){{/if}}) => {
+                self.{{module_name state}}_on_{{module_name event}}(context, event, {{#if payload}}payload, {{/if}}queue)
+            }
+            {{/each}}
+            _ => Reaction::UNHANDLED,
+        {{#if composite_names}}
+        };
+        children.merge(own)
+        {{else}}
+        }
+        {{/if}}
+    }
+
+    fn exit(&mut self, {{> parameters}}) {
+        match self {
+            {{#each states}}
+            Self::{{this}}(state) => state.exit(context, event, queue),
+            {{/each}}
+        }
+    }
+    {{#each flags}}
+
+    fn is_{{module_name name}}(&self) -> bool {
+        match self {
+            {{#each states}}
+            Self::{{this}}(_) => true,
+            {{/each}}
+            {{#each composite_names}}
+            Self::{{this}}(state) => state.is_{{module_name ../name}}(),
+            {{/each}}
+            _ => false,
+        }
+    }
+    {{/each}}
+    {{#each dispatch_entries}}
+
+    fn {{module_name state}}_on_{{module_name event}}(
+        &mut self,
+        context: &mut {{@root.name}},
+        event: &{{@root.name}}Event,
+        {{#if payload}}
+        payload: &{{payload}},
+        {{/if}}
+        queue: &mut {{@root.name}}Queue,
+    ) -> Reaction {
+        {{#each transitions}}
+        // {{diagram_line}}
+        {{#if condition}}
+        if {{condition}} {
+            {{> transition}}
+        }
+
+        {{else}}
+        {{> transition}}
+        {{/if}}
+        {{/each}}
+        {{#each unreachable}}
+        // Never taken, the transition above has no guard: {{this}}
+        {{/each}}
+        {{#if can_reject}}
+        Reaction::REJECTED
+        {{/if}}
+    }
+    {{/each}}
+}
+
+{{/each}}
+{{#each composites}}
+pub mod {{module_name name}} {
+    use super::*;
+
+    {{> machine}}
+}
+
+{{/each}}

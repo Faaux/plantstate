@@ -1,0 +1,14 @@
+{{#unless internal}}
+self.exit(context, event, queue);
+{{/unless}}
+{{#each actions}}
+{{this}}(context, {{../argument}}, queue);
+{{/each}}
+{{#unless internal}}
+*self = Self::{{target}}({{target}}::enter(context, event, queue));
+{{/unless}}
+{{#if condition}}
+return Reaction::{{reaction}};
+{{else}}
+Reaction::{{reaction}}
+{{/if}}

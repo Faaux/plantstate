@@ -1,0 +1,16 @@
+[package]
+name = "plantstate-build"
+description = "Generates plantstate state machines from PlantUML diagrams in a build script"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords = ["state-machine", "plantuml", "statechart", "codegen", "build-script"]
+categories = ["development-tools::build-utils"]
+
+[dependencies]
+handlebars = "6.4.4"
+plantstate-puml = { version = "0.1.0", path = "../plantstate-puml" }
+serde = { version = "1.0.230", features = ["derive"] }
+thiserror = "2.0.21"

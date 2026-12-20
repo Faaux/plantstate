@@ -1,0 +1,13 @@
+{{#each this}}
+{{#if condition}}
+if {{condition}} {
+    {{#each actions}}
+    {{this}}(context, event, queue);
+    {{/each}}
+}
+{{else}}
+{{#each actions}}
+{{this}}(context, event, queue);
+{{/each}}
+{{/if}}
+{{/each}}
