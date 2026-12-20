@@ -4,6 +4,20 @@
 //! names from the source. The tree mirrors what was written: references are not resolved, so
 //! checking that a state exists or that a region has a single initial state is up to the caller.
 //!
+//! # Crates
+//!
+//! plantstate is made of three crates:
+//!
+//! | Crate | What it does | In `Cargo.toml` |
+//! |---|---|---|
+//! | [`plantstate`] | Runtime for the generated code: `StateMachine`, `Queue`, `Outcome`, `Hooks` | `[dependencies]` |
+//! | [`plantstate-build`] | Finds the diagrams and generates the code, from `build.rs` | `[build-dependencies]` |
+//! | [`plantstate-puml`] | Parses the diagrams, for `plantstate-build` | Only to parse diagrams yourself |
+//!
+//! [`plantstate`]: https://docs.rs/plantstate
+//! [`plantstate-build`]: https://docs.rs/plantstate-build
+//! [`plantstate-puml`]: crate
+//!
 //! # Syntax
 //!
 //! | Syntax                                         | Meaning                                    |

@@ -1,3 +1,106 @@
+//! State machines drawn in [PlantUML](https://plantuml.com/state-diagram), turned into Rust code at
+//! build time.
+//!
+//! The diagram defines the states and transitions. You write the context, events, guards and
+//! actions in plain Rust. The behavior follows
+//! [Boost.MSM](https://www.boost.org/doc/libs/release/libs/msm/): nested states, orthogonal regions,
+//! deferred events, anonymous transitions and flags.
+//!
+//! This crate is the small runtime which the generated code runs on.
+//!
+//! # Crates
+//!
+//! plantstate is made of three crates:
+//!
+//! | Crate | What it does | In `Cargo.toml` |
+//! |---|---|---|
+//! | [`plantstate`] | Runtime for the generated code: `StateMachine`, `Queue`, `Outcome`, `Hooks` | `[dependencies]` |
+//! | [`plantstate-build`] | Finds the diagrams and generates the code, from `build.rs` | `[build-dependencies]` |
+//! | [`plantstate-puml`] | Parses the diagrams, for `plantstate-build` | Only to parse diagrams yourself |
+//!
+//! [`plantstate`]: crate
+//! [`plantstate-build`]: https://docs.rs/plantstate-build
+//! [`plantstate-puml`]: https://docs.rs/plantstate-puml
+//!
+//! # Example
+//!
+//! The diagram, in `src/machines/player.puml`:
+//!
+//! ```text
+//! @startuml Player
+//!     [*]     -> Stopped
+//!     Stopped -> Playing : Play / start_motor [has_disc]
+//!     Playing -> Stopped : Stop
+//!     Playing : flag Spinning
+//! @enduml
+//! ```
+//!
+//! `build.rs`:
+//!
+//! ```ignore
+//! fn main() {
+//!     plantstate_build::generate(["src/machines"]);
+//! }
+//! ```
+//!
+//! The code you write:
+//!
+//! ```ignore
+//! use plantstate::{Hooks, Outcome, StateMachine};
+//!
+//! plantstate::include_machine!(Player);
+//!
+//! // Context: your data, named after the diagram
+//! struct Player {
+//!     disc: Option<String>,
+//! }
+//! impl Hooks for Player {}
+//!
+//! // Events
+//! struct Play;
+//! struct Stop;
+//!
+//! // Guard
+//! fn has_disc(player: &Player, _event: &Play) -> bool {
+//!     player.disc.is_some()
+//! }
+//!
+//! // Action
+//! fn start_motor(_player: &mut Player, _event: &Play, _queue: &mut PlayerQueue) {}
+//!
+//! fn main() {
+//!     let mut player = StateMachine::new(Player { disc: None });
+//!     assert_eq!(player.process_event(Play), Outcome::GuardRejected);
+//!
+//!     player.disc = Some("Abbey Road".into());
+//!     assert_eq!(player.process_event(Play), Outcome::Handled);
+//!     assert!(player.is_flag_set::<player::Spinning>());
+//! }
+//! ```
+//!
+//! [`include_machine!`] brings in `PlayerEvent`, the enum of all events, `PlayerQueue`,
+//! `PlayerMachine`, the trait with `process_event`, and the module `player` with the flags.
+//!
+//! # Contents
+//!
+//! - [`StateMachine`] owns the context and the active states, and derefs to the context. The
+//!   generated `PlayerMachine` adds `process_event` to it.
+//! - [`Outcome`] is what happened to the event passed to `process_event`.
+//! - [`Hooks`] has to be implemented for the context, but every function in it is optional.
+//! - [`Queue`] is how actions post events. They are processed before `process_event` returns.
+//! - [`include_machine!`] includes the generated code.
+//!
+//! [`Context`], [`Reaction`] and [`Flag`] are for the generated code.
+//!
+//! # Features
+//!
+//! - `tracing`: logs every transition, and every event which is deferred, rejected by a guard or
+//!   unhandled, with [tracing](https://docs.rs/tracing). The target is always `plantstate`, so
+//!   `RUST_LOG=plantstate=debug` turns it on.
+//!
+//! The [diagram syntax](https://github.com/Faaux/plantstate#diagram-syntax) and the
+//! [rules for processing events](https://github.com/Faaux/plantstate#behavior) are in the README.
+
 use std::{
     collections::VecDeque,
     ops::{Deref, DerefMut},

@@ -1,5 +1,30 @@
 //! Generates Rust code from the PlantUML diagrams in a folder. Meant to be used in a build script.
 //!
+//! ```no_run
+//! // build.rs
+//! fn main() {
+//!     plantstate_build::generate(["src/machines"]);
+//! }
+//! ```
+//!
+//! The generated code is included with `plantstate::include_machine!` and runs on `plantstate`.
+//!
+//! # Crates
+//!
+//! plantstate is made of three crates:
+//!
+//! | Crate | What it does | In `Cargo.toml` |
+//! |---|---|---|
+//! | [`plantstate`] | Runtime for the generated code: `StateMachine`, `Queue`, `Outcome`, `Hooks` | `[dependencies]` |
+//! | [`plantstate-build`] | Finds the diagrams and generates the code, from `build.rs` | `[build-dependencies]` |
+//! | [`plantstate-puml`] | Parses the diagrams, for `plantstate-build` | Only to parse diagrams yourself |
+//!
+//! [`plantstate`]: https://docs.rs/plantstate
+//! [`plantstate-build`]: crate
+//! [`plantstate-puml`]: https://docs.rs/plantstate-puml
+//!
+//! # Phases
+//!
 //! Every diagram goes through four phases:
 //!
 //! 1. **Parse** the file into a syntax tree, see [`plantstate_puml`].
