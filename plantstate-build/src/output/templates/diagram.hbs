@@ -30,6 +30,17 @@ pub mod {{module_name name}} {
 
         const NO_EVENT: {{name}}Event = {{name}}Event::NoEvent;
 
+        const NAME: &'static str = "{{name}}";
+
+        fn event_name(event: &{{name}}Event) -> &'static str {
+            match event {
+                {{name}}Event::NoEvent => "NoEvent",
+                {{#each all_events}}
+                {{../name}}Event::{{name}}(_) => "{{name}}",
+                {{/each}}
+            }
+        }
+
         fn enter(&mut self, event: &{{name}}Event, queue: &mut {{name}}Queue) -> {{name}}States {
             {{name}}States::enter(self, event, queue)
         }

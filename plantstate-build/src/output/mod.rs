@@ -13,6 +13,7 @@ use handlebars::{Handlebars, handlebars_helper};
 use crate::model::Diagram;
 
 handlebars_helper!(module_name: |name: str| names::to_module_name(name));
+handlebars_helper!(string_literal: |text: str| format!("{text:?}"));
 
 const TEMPLATES: [(&str, &str); 5] = [
     // The whole file, rendered with a `view::Diagram`.
@@ -36,6 +37,7 @@ pub fn render(diagram: &Diagram) -> String {
     handlebars.set_strict_mode(true);
     handlebars.register_escape_fn(|text| text.into());
     handlebars.register_helper("module_name", Box::new(module_name));
+    handlebars.register_helper("string_literal", Box::new(string_literal));
     for (name, template) in TEMPLATES {
         handlebars
             .register_template_string(name, template)

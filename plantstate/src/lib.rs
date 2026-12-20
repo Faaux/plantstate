@@ -3,6 +3,11 @@ use std::{
     ops::{Deref, DerefMut},
 };
 
+/// The target of everything logged with the feature `tracing`, whichever module the state machine
+/// is in. `RUST_LOG=plantstate=debug` turns it on.
+#[cfg(feature = "tracing")]
+const TARGET: &str = "plantstate";
+
 /// What the user gets to see.
 #[derive(Debug, PartialEq)]
 pub enum Outcome {
@@ -66,6 +71,12 @@ pub trait Context: Sized {
 
     const NO_EVENT: Self::Event;
 
+    /// The name of the diagram, for logging.
+    const NAME: &'static str;
+
+    /// The name of the event, for logging.
+    fn event_name(event: &Self::Event) -> &'static str;
+
     /// Starts the statemachine
     fn enter(&mut self, event: &Self::Event, queue: &mut Queue<Self::Event>) -> Self::States;
 
@@ -106,6 +117,9 @@ pub struct StateMachine<C: Context> {
 
 impl<C: Context> StateMachine<C> {
     pub fn new(mut context: C) -> Self {
+        #[cfg(feature = "tracing")]
+        let _span = tracing::debug_span!(target: TARGET, "start", machine = %C::NAME).entered();
+
         let mut posted = Queue {
             events: VecDeque::new(),
         };
@@ -124,6 +138,15 @@ impl<C: Context> StateMachine<C> {
     /// Called by the generated `process_event`. Same order as Boost MSM: the event itself, then
     /// anonymous transitions, then deferred events, then posted events.
     pub fn run(&mut self, event: C::Event) -> Outcome {
+        #[cfg(feature = "tracing")]
+        let _span = tracing::debug_span!(
+            target: TARGET,
+            "process_event",
+            machine = %C::NAME,
+            event = %C::event_name(&event),
+        )
+        .entered();
+
         let reaction = self.process_one(event);
         self.process_posted();
         reaction.outcome()
@@ -132,6 +155,10 @@ impl<C: Context> StateMachine<C> {
     /// Events posted in here end up in the same queue, so this may loop forever.
     fn process_posted(&mut self) {
         while let Some(event) = self.posted.events.pop_front() {
+            #[cfg(feature = "tracing")]
+            let _span =
+                tracing::debug_span!(target: TARGET, "posted", event = %C::event_name(&event))
+                    .entered();
             self.process_one(event);
         }
     }
@@ -148,6 +175,8 @@ impl<C: Context> StateMachine<C> {
         let reaction = self
             .context
             .dispatch(&mut self.states, &event, &mut self.posted);
+        #[cfg(feature = "tracing")]
+        trace_reaction(&reaction);
 
         if reaction.deferred {
             self.deferred.push_back(event);
@@ -180,6 +209,10 @@ impl<C: Context> StateMachine<C> {
                 let Some(event) = self.deferred.pop_front() else {
                     break;
                 };
+                #[cfg(feature = "tracing")]
+                let _span =
+                    tracing::debug_span!(target: TARGET, "retry", event = %C::event_name(&event))
+                        .entered();
                 let reaction = self.dispatch(event);
                 if reaction.deferred {
                     deferred_again += 1; // `dispatch` put it at the back
@@ -208,6 +241,42 @@ impl<C: Context> Deref for StateMachine<C> {
 impl<C: Context> DerefMut for StateMachine<C> {
     fn deref_mut(&mut self) -> &mut C {
         &mut self.context
+    }
+}
+
+/// Logs what happened to an event, unless a transition was taken: the generated code logs that.
+#[cfg(feature = "tracing")]
+fn trace_reaction(reaction: &Reaction) {
+    if reaction.deferred {
+        tracing::debug!(target: TARGET, "deferred");
+    }
+    match reaction.outcome() {
+        Outcome::GuardRejected => tracing::debug!(target: TARGET, "rejected by a guard"),
+        Outcome::Unhandled => tracing::debug!(target: TARGET, "unhandled"),
+        Outcome::Handled | Outcome::Deferred => {}
+    }
+}
+
+/// Called by the generated code to log what it does. Does nothing without the feature `tracing`.
+#[doc(hidden)]
+#[cfg_attr(not(feature = "tracing"), allow(unused_variables))]
+pub mod trace {
+    #[inline(always)]
+    pub fn transition(diagram_line: &'static str) {
+        #[cfg(feature = "tracing")]
+        tracing::debug!(target: super::TARGET, "{diagram_line}");
+    }
+
+    #[inline(always)]
+    pub fn enter(state: &'static str) {
+        #[cfg(feature = "tracing")]
+        tracing::trace!(target: super::TARGET, "enter {state}");
+    }
+
+    #[inline(always)]
+    pub fn exit(state: &'static str) {
+        #[cfg(feature = "tracing")]
+        tracing::trace!(target: super::TARGET, "exit {state}");
     }
 }
 

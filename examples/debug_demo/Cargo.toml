@@ -5,7 +5,8 @@ edition.workspace = true
 publish = false
 
 [dependencies]
-plantstate = { path = "../../plantstate" }
+plantstate = { path = "../../plantstate", features = ["tracing"] }
+tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
 
 [build-dependencies]
 plantstate-build = { path = "../../plantstate-build" }

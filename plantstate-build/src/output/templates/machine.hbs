@@ -25,6 +25,7 @@ pub struct {{name}}States {
 impl {{name}}States {
     /// Outer to inner, regions top to bottom.
     pub fn enter({{> parameters}}) -> Self {
+        ::plantstate::trace::enter("{{name}}");
         {{> behaviors entry}}
         Self {
             {{#each regions}}
@@ -38,6 +39,7 @@ impl {{name}}States {
         {{#each exit_order}}
         self.region_{{this}}.exit(context, event, queue);
         {{/each}}
+        ::plantstate::trace::exit("{{name}}");
         {{> behaviors exit}}
     }
 
@@ -59,11 +61,13 @@ impl {{name}}States {
 {{#each simple_states}}
 impl {{name}} {
     fn enter({{> parameters}}) -> Self {
+        ::plantstate::trace::enter("{{name}}");
         {{> behaviors entry}}
         Self
     }
 
     fn exit(&mut self, {{> parameters}}) {
+        ::plantstate::trace::exit("{{name}}");
         {{> behaviors exit}}
     }
 }
