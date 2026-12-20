@@ -1,0 +1,12 @@
+' Boost.MSM: test/Constructor.cpp
+' The transitions are the ones of SimpleMachine.cpp, but the test does not send any events. So there is only
+' the initial state.
+@startuml Constructor
+    ' The root cannot have entry actions, so `Machine` stands in for it.
+    [*] -> Machine
+    Machine : entry change_context
+
+    state Machine {
+        [*] -> Empty
+    }
+@enduml

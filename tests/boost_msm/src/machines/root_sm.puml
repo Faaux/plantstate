@@ -1,0 +1,34 @@
+' Boost.MSM: test/Backmp11RootSm.cpp, also Backmp11Context.cpp
+@startuml RootSm
+    ' The root cannot have entry and exit actions, so `UpperMachine` stands in for it. Boost calls `stop()`
+    ' at the end, which `plantstate` does not have, so `UpperMachine` is never exited.
+    [*] -> UpperMachine
+    UpperMachine : entry count_machine_entry
+    UpperMachine : exit count_machine_exit
+
+    ' The first state of every machine is called `Default` in Boost, which `plantstate` does not
+    ' allow.
+    state UpperMachine {
+        [*]           -> UpperDefault
+        UpperDefault  -> MiddleMachine : EnterSubFsm
+        MiddleMachine -> UpperDefault  : ExitSubFsm
+
+        MiddleMachine : entry count_machine_entry
+        MiddleMachine : exit count_machine_exit
+
+        state MiddleMachine {
+            [*]           -> MiddleDefault
+            MiddleDefault -> MiddleDefault : -TriggerAction          / action
+            MiddleDefault -> MiddleDefault : -TriggerActionWithGuard / action [guard]
+            MiddleDefault -> LowerMachine  : EnterSubFsm
+            LowerMachine  -> MiddleDefault : ExitSubFsm
+
+            LowerMachine : entry count_machine_entry
+            LowerMachine : exit count_machine_exit
+
+            state LowerMachine {
+                [*] -> LowerDefault
+            }
+        }
+    }
+@enduml

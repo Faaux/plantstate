@@ -1,0 +1,53 @@
+' Boost.MSM: test/CompositeMachine.cpp, also Back11CompositeMachine.cpp
+' The latter gives `Playing` a history, which `plantstate` does not have. No assertion depends on
+' it.
+@startuml CompositeMachine
+    [*]     -> Empty
+    Stopped -> Playing : Play       / start_playback
+    Stopped -> Open    : OpenClose  / open_drawer
+    Stopped -> Stopped : Stop
+    Open    -> Empty   : OpenClose                   [can_close_drawer]
+    Empty   -> Open    : OpenClose  / open_drawer
+    Empty   -> Stopped : CdDetected / store_cd_info
+    Playing -> Stopped : Stop       / stop_playback
+    Playing -> Paused  : Pause      / pause_playback
+    Playing -> Open    : OpenClose  / stop_and_open
+    Paused  -> Playing : EndPause   / resume_playback
+    Paused  -> Stopped : Stop       / stop_playback
+    Paused  -> Open    : OpenClose  / stop_and_open
+
+    state Playing {
+        [*]   -> Song1
+        ' The action is only in Back11CompositeMachine.cpp, where it changes the outer state machine.
+        Song1 -> Song2 : NextSong     / action_next_song
+        Song2 -> Song1 : PreviousSong / start_prev_song  [start_prev_song_guard]
+        Song2 -> Song3 : NextSong     / start_next_song
+        Song3 -> Song2 : PreviousSong                    [start_prev_song_guard]
+
+        Song1 : entry enter::song1
+        Song1 : exit exit::song1
+        Song1 : flag InSong1
+        Song2 : entry enter::song2
+        Song2 : exit exit::song2
+        Song2 : flag InSong2
+        Song3 : entry enter::song3
+        Song3 : exit exit::song3
+        Song3 : flag InSong3
+    }
+
+    Empty   : entry enter::empty
+    Empty   : exit exit::empty
+    Empty   : flag InEmpty
+    Open    : entry enter::open
+    Open    : exit exit::open
+    Open    : flag InOpen
+    Stopped : entry enter::stopped
+    Stopped : exit exit::stopped
+    Stopped : flag InStopped
+    Playing : entry enter::playing
+    Playing : exit exit::playing
+    Playing : flag InPlaying
+    Paused  : entry enter::paused
+    Paused  : exit exit::paused
+    Paused  : flag InPaused
+@enduml

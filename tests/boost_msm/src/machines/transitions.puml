@@ -1,0 +1,33 @@
+' Boost.MSM: test/Backmp11Transitions.cpp
+' `plantstate` has no `start()` and `stop()`, so the checks before the start and after the stop are
+' missing. The actions cannot process events either, so there is no check that this does nothing.
+@startuml Transitions
+    ' The root cannot have transitions, so `Machine` stands in for it. Its transitions are the internal
+    ' transition table of the root in Boost.
+    [*]     -> Machine
+    Machine : entry enter::machine
+    ' Boost tries conflicting transitions bottom to top, so these two are swapped.
+    Machine -> Machine : -TriggerSmInternalTransition / machine_action
+    Machine -> Machine : -*                           / machine_action
+    ' Not in Boost and never taken because of `*`, which only includes events which are in the diagram.
+    Machine -> Machine : -TriggerAnyTransition        / machine_action
+
+    state Machine {
+        [*]        -> MyState
+        MyState    -> MyState      : -TriggerInternalTransition          / my_state_action
+        MyState    -> MyState      : -TriggerInternalTransitionWithGuard / my_state_action   [not_my_guard]
+        MyState    -> MyState      : -TriggerSmInternalTransition        / my_state_action
+        MyState    -> MyOtherState : TriggerTransition                   / my_state_action
+        MyState    -> Submachine   : EnterSubmachine
+        Submachine -> Submachine   : TriggerInternalTransitionWithGuard  / submachine_action [not_my_guard]
+
+        MyOtherState : flag InMyOtherState
+        Submachine   : entry enter::submachine
+
+        state Submachine {
+            ' Called `MyState` as well in Boost, which `plantstate` does not allow.
+            [*]        -> MySubstate
+            MySubstate -> MySubstate : -TriggerInternalTransitionWithGuard / my_substate_action [my_guard]
+        }
+    }
+@enduml

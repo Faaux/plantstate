@@ -1,0 +1,12 @@
+' Boost.MSM: test/Backmp11Heapless.cpp
+' Only the events posted while the machine starts. `plantstate` allocates its queues on the heap.
+@startuml Heapless
+    ' The root cannot have entry actions, so `Machine` stands in for it.
+    [*] -> Machine
+    Machine : entry post_greets
+
+    state Machine {
+        [*]     -> MyState
+        MyState -> MyState : -Greet / count_event
+    }
+@enduml

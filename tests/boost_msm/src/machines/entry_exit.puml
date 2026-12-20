@@ -1,0 +1,30 @@
+' Boost.MSM: test/Backmp11EntryExit.cpp, also the first steps of Entries.cpp
+' Only the default entry and exit of the submachine. `plantstate` has no transitions across the
+' border of a composite state, so there are no explicit entries, forks, entry points and exit
+' points.
+@startuml EntryExit
+    [*]        -> State0
+    State0     -> Submachine : EnterSubmachine
+    Submachine -> State0     : ExitSubmachine
+
+    State0     : entry enter::state0
+    State0     : exit exit::state0
+    State0     : flag InState0
+    Submachine : entry enter::submachine
+    Submachine : exit exit::submachine
+    Submachine : flag InSubmachine
+
+    state Submachine {
+        [*] -> Substate0
+
+        Substate0 : entry enter::substate0
+        Substate0 : exit exit::substate0
+        Substate0 : flag InSubstate0
+        --
+        [*] -> Substate1
+
+        Substate1 : entry enter::substate1
+        Substate1 : exit exit::substate1
+        Substate1 : flag InSubstate1
+    }
+@enduml

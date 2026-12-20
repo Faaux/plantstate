@@ -1,0 +1,59 @@
+' Boost.MSM: test/CompositeEuml.cpp
+@startuml CompositeEuml
+    [*]     -> Empty
+    Stopped -> Playing : Play       / start_playback, test_fct
+    Paused  -> Playing : EndPause
+    Open    -> Empty   : OpenClose  / can_close_drawer
+    Empty   -> Open    : OpenClose
+    Paused  -> Open    : OpenClose
+    Stopped -> Open    : OpenClose
+    Playing -> Open    : OpenClose
+    Playing -> Paused  : Pause
+    Playing -> Stopped : Stop
+    Paused  -> Stopped : Stop
+    Empty   -> Stopped : CdDetected / process_play [good_disk_format || is_cd]
+    Stopped -> Stopped : Stop
+
+    state Playing {
+        [*]   -> Song1
+        Song1 -> Song2 : NextSong
+        Song2 -> Song1 : PreviousSong / start_prev_song_guard [always_true]
+        Song2 -> Song3 : NextSong     / start_next_song
+        Song3 -> Song2 : PreviousSong / start_prev_song_guard [always_true]
+
+        Song1 : entry enter::song1
+        Song1 : exit exit::song1
+        Song1 : flag InSong1
+        Song2 : entry enter::song2
+        Song2 : exit exit::song2
+        Song2 : flag InSong2
+        Song3 : entry enter::song3
+        Song3 : exit exit::song3
+        Song3 : flag InSong3
+        --
+        [*]           -> Region2State1
+        Region2State1 -> Region2State2 : Region2Event
+
+        Region2State1 : entry enter::region2_state1
+        Region2State1 : exit exit::region2_state1
+        Region2State1 : flag InRegion2State1
+        Region2State2 : entry enter::region2_state2
+        Region2State2 : exit exit::region2_state2
+    }
+
+    Empty   : entry enter::empty
+    Empty   : exit exit::empty
+    Empty   : flag InEmpty
+    Open    : entry enter::open
+    Open    : exit exit::open
+    Open    : flag InOpen
+    Stopped : entry enter::stopped
+    Stopped : exit exit::stopped
+    Stopped : flag InStopped
+    Playing : entry enter::playing
+    Playing : exit exit::playing
+    Playing : flag InPlaying
+    Paused  : entry enter::paused
+    Paused  : exit exit::paused
+    Paused  : flag InPaused
+@enduml

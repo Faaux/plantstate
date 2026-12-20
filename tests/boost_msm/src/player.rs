@@ -5,6 +5,8 @@ pub struct EndPause;
 pub struct Stop;
 pub struct Pause;
 pub struct OpenClose;
+pub struct NextSong;
+pub struct PreviousSong;
 
 pub struct CdDetected {
     pub disk_type: DiskType,
