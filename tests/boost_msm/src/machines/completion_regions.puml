@@ -1,0 +1,12 @@
+' Boost.MSM: test/Backmp11Completion.cpp, namespace orthogonal_regions
+@startuml CompletionRegions
+    [*]    -> State1
+    State1 -> State1c
+
+    State1c : flag InState1c
+    --
+    [*]    -> State2
+    State2 -> State2c
+
+    State2c : flag InState2c
+@enduml

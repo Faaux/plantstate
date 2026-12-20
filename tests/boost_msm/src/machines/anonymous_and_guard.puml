@@ -1,0 +1,15 @@
+' Boost.MSM: test/AnonymousAndGuard.cpp
+@startuml AnonymousAndGuard
+    [*]     -> Running
+    Running -> Running : -Success / log_action [validate]
+
+    Running : flag InRunning
+    --
+    [*]  -> Init
+    Init -> Idle      : Success / log_action
+    Init -> Idle      : Failure / log_action
+    ' `Completed` terminates the machine in Boost. The test does not send any events after that.
+    Idle -> Completed : / log_action
+
+    Completed : flag InCompleted
+@enduml

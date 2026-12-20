@@ -1,0 +1,24 @@
+' Boost.MSM: test/Test2RegionsAnonymous.cpp
+@startuml TwoRegionsAnonymous
+    [*]    -> State1
+    State1 -> State2 : Event1 [always_true]
+    State2 -> State3
+
+    State1 : entry enter::state1
+    State1 : exit exit::state1
+    State1 : flag InState1
+    State2 : entry enter::state2
+    State2 : exit exit::state2
+    State3 : entry enter::state3
+    State3 : exit exit::state3
+    State3 : flag InState3
+    --
+    [*]     -> State1b
+    State1b -> State2b : Event1 [always_false]
+
+    State1b : entry enter::state1b
+    State1b : exit exit::state1b
+    State1b : flag InState1b
+    State2b : entry enter::state2b
+    State2b : exit exit::state2b
+@enduml

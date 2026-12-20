@@ -1,0 +1,20 @@
+' Boost.MSM: test/Anonymous.cpp, also AnonymousEuml.cpp
+@startuml Anonymous
+    [*]    -> State1
+    State1 -> State2
+    State2 -> State3 : / state2_to_state3
+    ' Boost tries conflicting transitions bottom to top, so these two are swapped.
+    State3 -> State4 : [always_false]
+    State3 -> State4 : / state3_to_state4 [always_true]
+    State4 -> State1 : Event1
+
+    State1 : entry enter::state1
+    State1 : exit exit::state1
+    State2 : entry enter::state2
+    State2 : exit exit::state2
+    State3 : entry enter::state3
+    State3 : exit exit::state3
+    State4 : entry enter::state4
+    State4 : exit exit::state4
+    State4 : flag InState4
+@enduml

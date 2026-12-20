@@ -1,0 +1,26 @@
+' Boost.MSM: test/TransitionSkipping.cpp
+@startuml TransitionSkipping
+    [*]    -> Nested
+    ' Boost tries conflicting transitions bottom to top, so the order is reversed.
+    Nested -> Other4 : [guard_false]
+    Nested -> Other3 : [guard_false]
+    Nested -> Other2 : [guard_true]
+    Nested -> Other1 : [guard_false]
+    ' Same here.
+    Other1 -> Other2 : Event3 [guard_false]
+    Other1 -> Nested : Event3
+    Other2 -> Other1 : Event3
+
+    Nested : entry enter::nested
+    Nested : exit exit::nested
+    Other1 : entry enter::other1
+    Other1 : exit exit::other1
+    Other1 : flag InOther1
+    Other2 : entry enter::other2
+    Other2 : exit exit::other2
+    Other2 : flag InOther2
+    Other3 : entry enter::other3
+    Other3 : exit exit::other3
+    Other4 : entry enter::other4
+    Other4 : exit exit::other4
+@enduml

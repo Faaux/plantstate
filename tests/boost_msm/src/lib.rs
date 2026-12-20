@@ -35,8 +35,11 @@
 mod player;
 mod support;
 
+pub mod anonymous;
+pub mod anonymous_and_guard;
 pub mod big_with_functors;
 pub mod bistable_switch;
+pub mod completion;
 #[allow(non_camel_case_types, non_snake_case)] // the diagram is the original one
 pub mod only_string_puml;
 pub mod simple_euml;
@@ -45,3 +48,5 @@ pub mod simple_internal_functors;
 pub mod simple_kleene;
 pub mod simple_machine;
 pub mod simple_with_functors;
+pub mod transition_skipping;
+pub mod two_regions_anonymous;

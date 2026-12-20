@@ -1,0 +1,11 @@
+' Boost.MSM: test/Backmp11Completion.cpp, namespace simple_states
+@startuml Completion
+    [*]    -> State1
+    State1 -> State2 : [condition_is_true]
+    ' `backmp11` tries the anonymous transition only after `State1` was entered, `plantstate` after
+    ' this one as well.
+    State1 -> State1 : -InternalTransition
+    State1 -> State1 : SelfTransition
+
+    State2 : flag InState2
+@enduml

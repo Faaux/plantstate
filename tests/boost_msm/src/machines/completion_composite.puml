@@ -1,0 +1,15 @@
+' Boost.MSM: test/Backmp11Completion.cpp, namespace composite_states
+@startuml CompletionComposite
+    [*]     -> Machine
+    ' `backmp11` never takes anonymous transitions of a composite state. `plantstate` tries them if
+    ' no child took one.
+    ' The guard has to stay false, an internal anonymous transition would be taken forever.
+    Machine -> Machine : - [upper_condition_is_true]
+
+    state Machine {
+        [*]    -> State1
+        State1 -> State2 : [condition_is_true]
+        State1 -> State1 : -InternalTransition
+        State1 -> State1 : SelfTransition
+    }
+@enduml
