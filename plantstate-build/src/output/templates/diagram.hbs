@@ -6,6 +6,7 @@ pub use {{module_name name}}::{
 
 #[allow(unused_imports, unused_variables, unreachable_patterns)]
 #[allow(private_interfaces, reason = "the types of the user do not have to be `pub`")]
+#[allow(clippy::all, reason = "clippy cleanliness is not fully done yet")]
 pub mod {{module_name name}} {
     {{!-- The context, events, actions and guards. --}}
     use super::*;
