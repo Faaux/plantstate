@@ -5,13 +5,10 @@ pub use {{module_name name}}::{
 };
 
 #[allow(
-    dead_code,
     unused_imports,
     unused_variables,
     unreachable_patterns,
-    non_camel_case_types,
     private_interfaces, // the types of the user do not have to be `pub`
-    clippy::all
 )]
 pub mod {{module_name name}} {
     // The context, events, actions and guards.

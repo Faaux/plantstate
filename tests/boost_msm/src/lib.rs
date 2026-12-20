@@ -33,6 +33,10 @@
 //! Copyright 2008-2024 Christophe Henry, 2016 Bogumił Chojnowski, 2025-2026 Christian Granzin. Distributed
 //! under the Boost Software License, Version 1.0, see `LICENSE_1_0.txt`.
 #![cfg(test)]
+#![allow(
+    clippy::module_inception,
+    reason = "the module of a test, and the generated one in it, have the name of the diagram"
+)]
 
 mod player;
 mod support;
