@@ -1,0 +1,11 @@
+[package]
+name = "debug_demo"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+plantstate = { path = "../../plantstate" }
+
+[build-dependencies]
+plantstate-build = { path = "../../plantstate-build" }

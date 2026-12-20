@@ -1,0 +1,28 @@
+@startuml Player
+    state Player {
+        [*]     -> Stopped
+        Stopped -> Playing : Play / start_motor [has_disc]
+        Stopped -> Playing : Play [is_demo]
+        Stopped -> Stopped : Stop
+        Playing -> Paused  : Pause
+        Playing -> Stopped : Stop / stop_motor
+        Paused  -> Playing : Play
+        Paused  -> Paused  : -Next / defer
+
+        Paused  : entry dim_display
+        Paused  : exit light_display
+        Paused  : flag DiscLoaded
+        Playing : flag DiscLoaded
+
+        state Playing {
+            [*]         -> FirstTrack
+            FirstTrack  -> SecondTrack : Next / actions::skip
+            --
+            [*]         -> Audible
+            Audible     -> Muted       : Mute
+        }
+        --
+        [*]     -> Healthy
+        Healthy -> Broken : Fault / actions::log, actions::stop_player
+    }
+@enduml
