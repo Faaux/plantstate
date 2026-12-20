@@ -1,0 +1,209 @@
+use std::{
+    collections::VecDeque,
+    ops::{Deref, DerefMut},
+};
+
+/// What the user gets to see.
+#[derive(Debug, PartialEq)]
+pub enum Outcome {
+    Handled,
+    Deferred,
+    GuardRejected,
+    Unhandled,
+}
+
+pub struct Reaction {
+    handled: bool,
+    deferred: bool,
+    rejected: bool,
+}
+
+impl Reaction {
+    pub const UNHANDLED: Self = Self {
+        handled: false,
+        deferred: false,
+        rejected: false,
+    };
+    pub const HANDLED: Self = Self {
+        handled: true,
+        ..Self::UNHANDLED
+    };
+    pub const DEFERRED: Self = Self {
+        deferred: true,
+        ..Self::UNHANDLED
+    };
+    pub const REJECTED: Self = Self {
+        rejected: true,
+        ..Self::UNHANDLED
+    };
+
+    /// Whether the parent state still gets to see the event.
+    pub fn is_consumed(&self) -> bool {
+        self.handled || self.deferred
+    }
+
+    pub fn merge(self, other: Self) -> Self {
+        Self {
+            handled: self.handled || other.handled,
+            deferred: self.deferred || other.deferred,
+            rejected: self.rejected || other.rejected,
+        }
+    }
+
+    fn outcome(&self) -> Outcome {
+        match self {
+            Self { handled: true, .. } => Outcome::Handled,
+            Self { deferred: true, .. } => Outcome::Deferred,
+            Self { rejected: true, .. } => Outcome::GuardRejected,
+            _ => Outcome::Unhandled,
+        }
+    }
+}
+
+pub trait Context: Sized {
+    type States;
+    type Event;
+
+    const NO_EVENT: Self::Event;
+
+    /// Starts the statemachine
+    fn enter(&mut self, event: &Self::Event, queue: &mut Queue<Self::Event>) -> Self::States;
+
+    fn dispatch(
+        &mut self,
+        states: &mut Self::States,
+        event: &Self::Event,
+        queue: &mut Queue<Self::Event>,
+    ) -> Reaction;
+
+    fn unhandled(&mut self, event: &Self::Event, queue: &mut Queue<Self::Event>);
+}
+
+pub trait Hooks: Context {
+    fn on_unhandled(&mut self, _event: &Self::Event, _queue: &mut Queue<Self::Event>) {}
+}
+
+pub struct Queue<E> {
+    events: VecDeque<E>,
+}
+
+impl<E> Queue<E> {
+    pub fn post(&mut self, event: impl Into<E>) {
+        self.events.push_back(event.into());
+    }
+}
+
+pub trait Flag<C: Context> {
+    fn is_set(states: &C::States) -> bool;
+}
+
+pub struct StateMachine<C: Context> {
+    context: C,
+    states: C::States,
+    posted: Queue<C::Event>,
+    deferred: VecDeque<C::Event>,
+}
+
+impl<C: Context> StateMachine<C> {
+    pub fn new(mut context: C) -> Self {
+        let mut posted = Queue {
+            events: VecDeque::new(),
+        };
+        let states = context.enter(&C::NO_EVENT, &mut posted);
+        let mut machine = Self {
+            context,
+            states,
+            posted,
+            deferred: VecDeque::new(),
+        };
+        machine.process_anonymous();
+        machine.process_posted(); // the initial entry actions may have posted something
+        machine
+    }
+
+    /// Called by the generated `process_event`. Same order as Boost MSM: the event itself, then
+    /// anonymous transitions, then deferred events, then posted events.
+    pub fn run(&mut self, event: C::Event) -> Outcome {
+        let reaction = self.process_one(event);
+        self.process_posted();
+        reaction.outcome()
+    }
+
+    /// Events posted in here end up in the same queue, so this may loop forever.
+    fn process_posted(&mut self) {
+        while let Some(event) = self.posted.events.pop_front() {
+            self.process_one(event);
+        }
+    }
+
+    fn process_one(&mut self, event: C::Event) -> Reaction {
+        let reaction = self.dispatch(event);
+        if reaction.handled {
+            self.retry_deferred();
+        }
+        reaction
+    }
+
+    fn dispatch(&mut self, event: C::Event) -> Reaction {
+        let reaction = self
+            .context
+            .dispatch(&mut self.states, &event, &mut self.posted);
+
+        if reaction.deferred {
+            self.deferred.push_back(event);
+        } else if reaction.outcome() == Outcome::Unhandled {
+            self.context.unhandled(&event, &mut self.posted);
+        }
+        if reaction.handled {
+            self.process_anonymous();
+        }
+        reaction
+    }
+
+    /// Takes anonymous transitions until there is none left, so a cycle of them loops forever.
+    fn process_anonymous(&mut self) {
+        while self
+            .context
+            .dispatch(&mut self.states, &C::NO_EVENT, &mut self.posted)
+            .handled
+        {}
+    }
+
+    fn retry_deferred(&mut self) {
+        for _ in 0..self.deferred.len() {
+            let Some(event) = self.deferred.pop_front() else {
+                break;
+            };
+            self.dispatch(event);
+        }
+    }
+
+    pub fn is_flag_set<F: Flag<C>>(&self) -> bool {
+        F::is_set(&self.states)
+    }
+}
+
+impl<C: Context> Deref for StateMachine<C> {
+    type Target = C;
+    fn deref(&self) -> &C {
+        &self.context
+    }
+}
+
+impl<C: Context> DerefMut for StateMachine<C> {
+    fn deref_mut(&mut self) -> &mut C {
+        &mut self.context
+    }
+}
+
+#[macro_export]
+macro_rules! include_machine {
+    ($name:ident) => {
+        include!(concat!(
+            env!("OUT_DIR"),
+            "/plantstate/",
+            stringify!($name),
+            ".rs"
+        ));
+    };
+}

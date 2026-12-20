@@ -1,0 +1,12 @@
+[package]
+name = "plantstate"
+description = "State machines generated from PlantUML diagrams, with nested states, orthogonal regions and deferred events"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords = ["state-machine", "plantuml", "statechart", "hsm", "uml"]
+categories = ["rust-patterns"]
+
+[dependencies]
