@@ -1,0 +1,28 @@
+' Boost.MSM: test/TestDeferIn2Regions.cpp
+' Boost clears the deferred events before `Event2`. `plantstate` cannot do that and retries them
+' instead.
+@startuml DeferInTwoRegions
+    [*]     -> State11
+    State11 -> State12 : Event1
+    State12 -> State12 : -EventD / defer
+    State12 -> State13 : Event2
+
+    State11 : entry enter::state11
+    State11 : exit exit::state11
+    State12 : entry enter::state12
+    State12 : exit exit::state12
+    State12 : flag InState12
+    State13 : entry enter::state13
+    State13 : exit exit::state13
+    State13 : flag InState13
+    --
+    [*]     -> State21
+    State21 -> State22 : Event3
+    State22 -> State21 : EventD
+
+    State21 : entry enter::state21
+    State21 : exit exit::state21
+    State21 : flag InState21
+    State22 : entry enter::state22
+    State22 : exit exit::state22
+@enduml

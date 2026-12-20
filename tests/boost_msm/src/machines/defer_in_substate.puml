@@ -1,0 +1,11 @@
+' Boost.MSM: test/Backmp11Deferred.cpp, test hierarchical_deferral_subsubstate
+@startuml DeferInSubstate
+    [*]            -> LowerMachine
+    LowerMachine   -> StateHandleAll : FromLowerMachineToHandleAll
+    StateHandleAll -> StateHandleAll : -Event1 / action
+
+    state LowerMachine {
+        [*]              -> StateDeferEvent1
+        StateDeferEvent1 -> StateDeferEvent1 : -Event1 / defer
+    }
+@enduml

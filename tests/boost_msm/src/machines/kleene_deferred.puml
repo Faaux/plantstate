@@ -1,0 +1,14 @@
+' Boost.MSM: test/KleeneDeferred.cpp
+@startuml KleeneDeferred
+    [*]    -> StateA
+    StateA -> StateB : Event1
+    ' Boost tries conflicting transitions bottom to top, so these two are swapped.
+    StateB -> StateA : Event2
+    StateB -> StateB : -* / defer [is_event1]
+
+    StateA : entry enter::state_a
+    StateA : exit exit::state_a
+    StateB : entry enter::state_b
+    StateB : exit exit::state_b
+    StateB : flag InStateB
+@enduml

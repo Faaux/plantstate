@@ -1,0 +1,29 @@
+' Boost.MSM: test/TestDeferAndMessageQueue.cpp
+@startuml DeferAndMessageQueue
+    [*]        -> Unresolved
+    ' The actions post `EventResolve` and `EventConnect`.
+    Unresolved -> Unresolved : -EventConnect / enqueue_action1, enqueue_action2
+    Unresolved -> Unresolved : -EventRead    / defer
+    Unresolved -> Resolving  : EventResolve
+    Resolving  -> Resolving  : -EventConnect / defer
+    Resolving  -> Resolved   : EventResolved
+    Resolved   -> Connecting : EventConnect  / expected_action
+
+    Unresolved : entry enter::unresolved
+    Unresolved : exit exit::unresolved
+    Resolving  : entry enter::resolving
+    Resolving  : exit exit::resolving
+    Resolving  : flag InResolving
+    Resolved   : entry enter::resolved
+    Resolved   : exit exit::resolved
+    Connecting : entry enter::connecting
+    Connecting : exit exit::connecting
+    Connecting : flag InConnecting
+    --
+    [*]     -> State22
+    State22 -> State22 : EventD
+
+    State22 : entry enter::state22
+    State22 : exit exit::state22
+    State22 : flag InState22
+@enduml

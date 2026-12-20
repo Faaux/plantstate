@@ -1,0 +1,21 @@
+' Boost.MSM: test/ManyDeferTransitions.cpp, also uml_defer_transitions of Backmp11ManyDeferTransitions.cpp
+' action_defer_transitions has the same transitions, but a different kind of deferral which reorders the
+' queue. `plantstate` does not have that.
+@startuml ManyDeferTransitions
+    [*]    -> State1
+    State1 -> State1 : -Event1 / defer
+    State1 -> State1 : -Event2 / defer
+    State1 -> State1 : -Event3 / defer
+    ' The actions are only in Backmp11ManyDeferTransitions.cpp.
+    State1 -> State2 : Event4  / action
+    State2 -> State2 : -Event3 / defer
+    State2 -> State2 : -Event1 / defer
+    State2 -> State3 : Event2  / action
+    State3 -> State4 : Event1  / action
+    State3 -> State5 : Event3  / action
+    State4 -> State5 : Event3  / action
+    State5 -> State4 : Event1  / action
+
+    State4 : flag InState4
+    State5 : flag InState5
+@enduml

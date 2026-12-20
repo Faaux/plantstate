@@ -1,0 +1,8 @@
+' Boost.MSM: test/OrthogonalDeferred4.cpp
+@startuml OrthogonalDeferred4
+    [*]       -> Deferring
+    Deferring -> Deferring : -Ping / defer
+    --
+    [*]    -> Acting
+    Acting -> Acting : -Ping / action [conditional]
+@enduml

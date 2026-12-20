@@ -1,0 +1,19 @@
+' Boost.MSM: test/TestDeferAndMessageQueue2.cpp
+@startuml DeferAndMessageQueue2
+    [*]     -> State11
+    State11 -> State11 : -EventD / defer
+    ' The action posts `Event2`.
+    State11 -> State12 : Event1  / enqueue_action
+    State12 -> State13 : Event2  / expected_action2
+    State12 -> State13 : EventD  / expected_action
+    State13 -> State11 : Event2
+    State13 -> State11 : EventD
+
+    State11 : entry enter::state11
+    State11 : exit exit::state11
+    State11 : flag InState11
+    State12 : entry enter::state12
+    State12 : exit exit::state12
+    State13 : entry enter::state13
+    State13 : exit exit::state13
+@enduml

@@ -1,0 +1,10 @@
+' Boost.MSM: test/Backmp11Deferred.cpp, only the conditional deferral of `Event3` in property_deferred
+' The other two regions are missing, and with them the transitions for `Event1` and `Event2`. In
+' `backmp11`, no region gets an event which is in the `deferred_events` of any active state. In
+' `plantstate`, all of them do.
+@startuml ConditionallyDeferred
+    [*]                           -> StateDeferEvent3Conditionally
+    ' Boost checks whether an event is deferred before it looks for transitions, so `defer` comes first.
+    StateDeferEvent3Conditionally -> StateDeferEvent3Conditionally : -Event3 / defer  [is_marked_for_deferral]
+    StateDeferEvent3Conditionally -> StateDeferEvent3Conditionally : -Event3 / action
+@enduml

@@ -1,0 +1,15 @@
+' Boost.MSM: test/Backmp11Deferred.cpp, test hierarchical_deferral_fsm_parameter
+@startuml DeferOnTwoLevels
+    [*]              -> LowerMachine
+    LowerMachine     -> StateDeferEvent1 : FromLowerMachineToDeferEvent1
+    StateDeferEvent1 -> StateHandleAll   : FromDeferEvent1ToHandleAll
+    StateDeferEvent1 -> StateDeferEvent1 : -Event1 / defer
+    StateHandleAll   -> StateHandleAll   : -Event1 / action
+
+    ' The states have the same names as the outer ones in Boost, which `plantstate` does not allow.
+    state LowerMachine {
+        [*]              -> LowerDeferEvent1
+        LowerDeferEvent1 -> LowerHandleAll   : FromDeferEvent1ToHandleAll
+        LowerDeferEvent1 -> LowerDeferEvent1 : -Event1 / defer
+    }
+@enduml

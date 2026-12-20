@@ -1,0 +1,15 @@
+' Boost.MSM: test/Backmp11Deferred.cpp, namespace action_deferred
+' `plantstate` retries an event right away if one region handles it while another defers it. So
+' there are more actions after the first two events than in `backmp11`.
+@startuml ActionDeferred
+    [*]            -> StateHandleAll
+    StateHandleAll -> StateHandleAll : -Event1 / action
+    StateHandleAll -> StateHandleAll : -Event2 / action
+    --
+    [*]              -> StateDeferAll
+    StateDeferAll    -> StateDeferEvent1 : FromDeferAllToDeferEvent1
+    StateDeferEvent1 -> StateHandleNone  : FromDeferEvent1ToHandleNone
+    StateDeferEvent1 -> StateDeferEvent1 : -Event1 / defer
+    StateDeferAll    -> StateDeferAll    : -Event1 / defer
+    StateDeferAll    -> StateDeferAll    : -Event2 / defer
+@enduml

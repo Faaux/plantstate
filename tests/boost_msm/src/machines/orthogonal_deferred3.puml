@@ -1,0 +1,77 @@
+' Boost.MSM: test/OrthogonalDeferred3.cpp, also Back11OrthogonalDeferred3WithPuml.cpp
+@startuml OrthogonalDeferred3
+    [*]     -> Empty
+    Stopped -> Playing : Play       / start_playback
+    Stopped -> Open    : OpenClose  / open_drawer
+    Stopped -> Stopped : Stop
+    Open    -> Empty   : OpenClose                   [can_close_drawer]
+    Open    -> Open    : -Play      / defer
+    ' Boost tries conflicting transitions bottom to top, so this one comes before the others.
+    Empty   -> Empty   : -*         / defer          [is_play_event]
+    Empty   -> Open    : OpenClose  / open_drawer
+    Empty   -> Stopped : CdDetected / store_cd_info
+    Playing -> Stopped : Stop       / stop_playback
+    Playing -> Paused  : Pause      / pause_playback
+    Playing -> Open    : OpenClose  / stop_and_open
+    Paused  -> Playing : EndPause   / resume_playback
+    Paused  -> Stopped : Stop       / stop_playback
+    Paused  -> Open    : OpenClose  / stop_and_open
+
+    state Playing {
+        [*]   -> Song1
+        Song1 -> Song2 : NextSong
+        Song2 -> Song1 : PreviousSong / start_prev_song [start_prev_song_guard]
+        Song2 -> Song3 : NextSong     / start_next_song
+        Song3 -> Song2 : PreviousSong                   [start_prev_song_guard]
+
+        Song1 : entry enter::song1
+        Song1 : exit exit::song1
+        Song1 : flag InSong1
+        Song2 : entry enter::song2
+        Song2 : exit exit::song2
+        Song2 : flag InSong2
+        Song3 : entry enter::song3
+        Song3 : exit exit::song3
+        Song3 : flag InSong3
+        Song1 : flag FirstSongPlaying
+    }
+
+    Empty   : entry enter::empty
+    Empty   : exit exit::empty
+    Empty   : flag InEmpty
+    Open    : entry enter::open
+    Open    : exit exit::open
+    Open    : flag InOpen
+    Stopped : entry enter::stopped
+    Stopped : exit exit::stopped
+    Stopped : flag InStopped
+    Playing : entry enter::playing
+    Playing : exit exit::playing
+    Playing : flag InPlaying
+    Paused  : entry enter::paused
+    Paused  : exit exit::paused
+    Paused  : flag InPaused
+    Open    : flag CDLoaded
+    Stopped : flag CDLoaded
+    Playing : flag PlayingPaused
+    Playing : flag CDLoaded
+    Paused  : flag PlayingPaused
+    Paused  : flag CDLoaded
+    --
+    ' In Boost, `ErrorMode` interrupts the machine until `EndError` and `ErrorTerminate` terminates it, so
+    ' no region gets any other event. `plantstate` has no such states, here they are normal ones.
+    [*]       -> AllOk
+    AllOk     -> ErrorMode      : ErrorFound / report_error
+    ErrorMode -> AllOk          : EndError   / report_end_error
+    AllOk     -> ErrorTerminate : DoTerminate
+
+    AllOk          : entry enter::all_ok
+    AllOk          : exit exit::all_ok
+    AllOk          : flag InAllOk
+    ErrorMode      : entry enter::error_mode
+    ErrorMode      : exit exit::error_mode
+    ErrorMode      : flag InErrorMode
+    ErrorTerminate : entry enter::error_terminate
+    ErrorTerminate : exit exit::error_terminate
+    ErrorTerminate : flag InErrorTerminate
+@enduml
