@@ -1,0 +1,3 @@
+# LF everywhere, also on Windows: the tests of plantstate-build compare the output of the templates
+# with strings that end in \n.
+* text=auto eol=lf
