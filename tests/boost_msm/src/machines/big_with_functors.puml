@@ -1,0 +1,53 @@
+' Boost.MSM: test/BigWithFunctors.cpp
+@startuml BigWithFunctors
+    [*]     -> State1
+    State1  -> State2  : Event1
+    State2  -> State3  : Event1
+    State3  -> State4  : Event1
+    State4  -> State5  : Event1
+    State5  -> State6  : Event1
+    State6  -> State7  : Event1
+    State7  -> State8  : Event1
+    State8  -> State9  : Event1
+    State9  -> State10 : Event1
+    State10 -> State11 : Event1
+    State11 -> State12 : Event1
+    State12 -> State11 : Event2
+    State11 -> State10 : Event2
+    State10 -> State9  : Event2
+    State9  -> State8  : Event2
+    State8  -> State7  : Event2
+    State7  -> State6  : Event2
+    State6  -> State5  : Event2
+    State5  -> State4  : Event2
+    State4  -> State3  : Event2
+    State3  -> State2  : Event2
+    State2  -> State1  : Event2
+
+    State1  : entry enter::state1
+    State1  : exit exit::state1
+    State2  : entry enter::state2
+    State2  : exit exit::state2
+    State3  : entry enter::state3
+    State3  : exit exit::state3
+    State4  : entry enter::state4
+    State4  : exit exit::state4
+    State5  : entry enter::state5
+    State5  : exit exit::state5
+    State6  : entry enter::state6
+    State6  : exit exit::state6
+    State7  : entry enter::state7
+    State7  : exit exit::state7
+    State8  : entry enter::state8
+    State8  : exit exit::state8
+    State9  : entry enter::state9
+    State9  : exit exit::state9
+    State10 : entry enter::state10
+    State10 : exit exit::state10
+    State11 : entry enter::state11
+    State11 : exit exit::state11
+    State12 : entry enter::state12
+    State12 : exit exit::state12
+    State1  : flag InState1
+    State12 : flag InState12
+@enduml

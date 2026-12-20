@@ -1,0 +1,98 @@
+//! SimpleMachine.cpp
+
+use std::cell::Cell;
+
+use plantstate::{Outcome, StateMachine};
+
+use crate::player::*;
+use crate::support::*;
+use simple_machine::{InEmpty, InOpen, InPaused, InPlaying, InStopped};
+
+plantstate::include_machine!(SimpleMachine);
+
+#[derive(Default)]
+struct SimpleMachine {
+    entered: StateCounters,
+    exited: StateCounters,
+    start_playback: u32,
+    can_close_drawer: Cell<u32>,
+}
+
+fail_on_unhandled!(SimpleMachine);
+count_states!(SimpleMachine: empty, open, stopped, playing, paused);
+empty_actions!(
+    open_drawer,
+    store_cd_info,
+    stop_playback,
+    pause_playback,
+    resume_playback,
+    stop_and_open
+);
+
+fn start_playback(player: &mut SimpleMachine, _: &Play, _: &mut SimpleMachineQueue) {
+    player.start_playback += 1;
+}
+
+fn can_close_drawer(player: &SimpleMachine, _: &OpenClose) -> bool {
+    player.can_close_drawer.update(|count| count + 1);
+    true
+}
+
+#[test]
+fn simple_machine_test() {
+    let mut p = StateMachine::new(SimpleMachine::default());
+    assert_eq!(p.entered.empty, 1);
+
+    p.process_event(OpenClose);
+    assert!(p.is_flag_set::<InOpen>());
+    assert_eq!(p.exited.empty, 1);
+    assert_eq!(p.entered.open, 1);
+
+    p.process_event(OpenClose);
+    assert!(p.is_flag_set::<InEmpty>());
+    assert_eq!(p.exited.open, 1);
+    assert_eq!(p.entered.empty, 2);
+    assert_eq!(p.can_close_drawer.get(), 1);
+
+    assert_eq!(p.process_event(DVD), Outcome::GuardRejected);
+    assert!(p.is_flag_set::<InEmpty>());
+    assert_eq!(p.exited.open, 1);
+    assert_eq!(p.entered.empty, 2);
+
+    p.process_event(CD);
+    assert!(p.is_flag_set::<InStopped>());
+    assert_eq!(p.exited.empty, 2);
+    assert_eq!(p.entered.stopped, 1);
+
+    p.process_event(Play);
+    assert!(p.is_flag_set::<InPlaying>());
+    assert_eq!(p.exited.stopped, 1);
+    assert_eq!(p.entered.playing, 1);
+    assert_eq!(p.start_playback, 1);
+
+    p.process_event(Pause);
+    assert!(p.is_flag_set::<InPaused>());
+    assert_eq!(p.exited.playing, 1);
+    assert_eq!(p.entered.paused, 1);
+
+    // go back to Playing
+    p.process_event(EndPause);
+    assert!(p.is_flag_set::<InPlaying>());
+    assert_eq!(p.exited.paused, 1);
+    assert_eq!(p.entered.playing, 2);
+
+    p.process_event(Pause);
+    assert!(p.is_flag_set::<InPaused>());
+    assert_eq!(p.exited.playing, 2);
+    assert_eq!(p.entered.paused, 2);
+
+    p.process_event(Stop);
+    assert!(p.is_flag_set::<InStopped>());
+    assert_eq!(p.exited.paused, 2);
+    assert_eq!(p.entered.stopped, 2);
+
+    p.process_event(Stop);
+    assert!(p.is_flag_set::<InStopped>());
+    assert_eq!(p.exited.stopped, 2);
+    assert_eq!(p.entered.stopped, 3);
+}

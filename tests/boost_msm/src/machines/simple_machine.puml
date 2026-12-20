@@ -1,0 +1,32 @@
+' Boost.MSM: test/SimpleMachine.cpp
+@startuml SimpleMachine
+    [*]     -> Empty
+    Stopped -> Playing : Play       / start_playback
+    Stopped -> Open    : OpenClose  / open_drawer
+    Stopped -> Stopped : Stop
+    Open    -> Empty   : OpenClose                   [can_close_drawer]
+    Empty   -> Open    : OpenClose  / open_drawer
+    Empty   -> Stopped : CdDetected / store_cd_info  [good_disk_format]
+    Playing -> Stopped : Stop       / stop_playback
+    Playing -> Paused  : Pause      / pause_playback
+    Playing -> Open    : OpenClose  / stop_and_open
+    Paused  -> Playing : EndPause   / resume_playback
+    Paused  -> Stopped : Stop       / stop_playback
+    Paused  -> Open    : OpenClose  / stop_and_open
+
+    Empty   : entry enter::empty
+    Empty   : exit exit::empty
+    Empty   : flag InEmpty
+    Open    : entry enter::open
+    Open    : exit exit::open
+    Open    : flag InOpen
+    Stopped : entry enter::stopped
+    Stopped : exit exit::stopped
+    Stopped : flag InStopped
+    Playing : entry enter::playing
+    Playing : exit exit::playing
+    Playing : flag InPlaying
+    Paused  : entry enter::paused
+    Paused  : exit exit::paused
+    Paused  : flag InPaused
+@enduml

@@ -1,0 +1,33 @@
+' Boost.MSM: test/OnlyStringPuml.cpp
+' The original is PlantUML as well. Only the name and the `In...` flags are different.
+@startuml OnlyStringPuml
+skinparam linetype polyline
+state Player{
+    [*]-> Empty_
+    Stopped_     -> Playing_   : play          / TestFct,start_playback    [DummyGuard]
+    Stopped_     -> Open_      : open_close_   / open_drawer
+    Stopped_     -> Stopped_   : stop_
+
+    Open_        -> Empty_     : open_close_    / close_drawer              [can_close_drawer]
+    Empty_       --> Open_     : open_close_    / open_drawer
+    Empty_       ---> Stopped_ : cd_detected    / store_cd_info2            [good_disk_format && always_true]
+    Playing_     --> Stopped_  : stop_          / stop_playback
+    Playing_     -> Paused_    : pause_         / pause_playback
+    Playing_     --> Open_     : open_close_    / stop_and_open
+    Paused_      -> Playing_   : end_pause      / resume_playback2
+    Paused_      --> Stopped_  : stop_          / stop_playback
+    Paused_      --> Open_     : open_close_    / stop_and_open
+
+    Playing_ : flag CDLoaded
+    Playing_ : entry increment_entry [always_true]
+    Playing_ : exit increment_exit [always_true]
+    Paused_  : flag CDLoaded
+    Stopped_ : flag CDLoaded
+
+    Empty_   : flag InEmpty
+    Open_    : flag InOpen
+    Stopped_ : flag InStopped
+    Playing_ : flag InPlaying
+    Paused_  : flag InPaused
+}
+@enduml

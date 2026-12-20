@@ -1,0 +1,34 @@
+' Boost.MSM: test/SimpleWithFunctors.cpp, also SimpleWithPuml.cpp
+@startuml SimpleWithFunctors
+    [*]     -> Empty
+    Stopped -> Playing : Play       / test_fct, start_playback [dummy_guard]
+    Stopped -> Open    : OpenClose  / open_drawer
+    Stopped -> Stopped : Stop
+    Open    -> Empty   : OpenClose  / close_drawer             [can_close_drawer]
+    Empty   -> Open    : OpenClose  / open_drawer
+    ' `store_cd_info` posts `Play`.
+    Empty   -> Stopped : CdDetected / store_cd_info            [good_disk_format && always_true]
+    Playing -> Stopped : Stop       / stop_playback
+    Playing -> Paused  : Pause      / pause_playback
+    Playing -> Open    : OpenClose  / stop_and_open
+    Paused  -> Playing : EndPause   / resume_playback
+    Paused  -> Stopped : Stop       / stop_playback
+    Paused  -> Open    : OpenClose  / stop_and_open
+
+    Empty   : entry enter::empty
+    Empty   : exit exit::empty
+    Empty   : flag InEmpty
+    Open    : entry enter::open
+    Open    : exit exit::open
+    Open    : flag InOpen
+    Stopped : entry enter::stopped
+    Stopped : exit exit::stopped
+    Stopped : flag InStopped
+    ' `store_event_counter` reads a counter from the event, which the action has changed before.
+    Playing : entry enter::playing, store_event_counter
+    Playing : exit exit::playing
+    Playing : flag InPlaying
+    Paused  : entry enter::paused
+    Paused  : exit exit::paused
+    Paused  : flag InPaused
+@enduml

@@ -1,0 +1,6 @@
+' Boost.MSM: test/TestConstructorMovableOnlyTypes.cpp
+@startuml BistableSwitch
+    [*] -> Off
+    Off -> On  : Toggle / turn_on
+    On  -> Off : Toggle / turn_off
+@enduml

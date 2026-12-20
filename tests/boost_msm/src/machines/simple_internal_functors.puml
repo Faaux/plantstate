@@ -1,0 +1,39 @@
+' Boost.MSM: test/SimpleInternalFunctors.cpp, also SimpleInternalWithPuml.cpp and SimpleInternalEuml.cpp
+@startuml SimpleInternalFunctors
+    [*]     -> Empty
+    Stopped -> Playing : Play           / start_playback
+    Stopped -> Open    : OpenClose      / open_drawer
+    Stopped -> Stopped : Stop
+    Open    -> Empty   : OpenClose                            [can_close_drawer]
+    Empty   -> Open    : OpenClose      / open_drawer
+    ' Boost tries conflicting transitions bottom to top, so these two are swapped. SimpleInternalEuml.cpp
+    ' has them the other way round, but none of its assertions depends on it.
+    Empty   -> Empty   : -CdDetected                          [internal_guard]
+    Empty   -> Stopped : CdDetected     / store_cd_info       [good_disk_format]
+    ' The first one is from the internal transition table of `Empty`, which Boost tries first.
+    Empty   -> Empty   : -InternalEvent / internal_action_fct [internal_guard_fct]
+    Empty   -> Empty   : -InternalEvent / internal_action     [internal_guard2]
+    Empty   -> Empty   : -ToIgnore
+    Playing -> Stopped : Stop           / stop_playback
+    Playing -> Paused  : Pause          / pause_playback
+    Playing -> Open    : OpenClose      / stop_and_open
+    Paused  -> Playing : EndPause       / resume_playback
+    Paused  -> Stopped : Stop           / stop_playback
+    Paused  -> Open    : OpenClose      / stop_and_open
+
+    Empty   : entry enter::empty
+    Empty   : exit exit::empty
+    Empty   : flag InEmpty
+    Open    : entry enter::open
+    Open    : exit exit::open
+    Open    : flag InOpen
+    Stopped : entry enter::stopped
+    Stopped : exit exit::stopped
+    Stopped : flag InStopped
+    Playing : entry enter::playing
+    Playing : exit exit::playing
+    Playing : flag InPlaying
+    Paused  : entry enter::paused
+    Paused  : exit exit::paused
+    Paused  : flag InPaused
+@enduml

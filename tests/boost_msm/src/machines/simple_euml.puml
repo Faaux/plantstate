@@ -1,0 +1,32 @@
+' Boost.MSM: test/SimpleEuml.cpp, also SimpleEuml2.cpp
+@startuml SimpleEuml
+    [*]     -> Empty
+    Stopped -> Playing : Play       / start_playback, test_fct
+    Paused  -> Playing : EndPause
+    Open    -> Empty   : OpenClose  / can_close_drawer
+    Empty   -> Open    : OpenClose
+    Paused  -> Open    : OpenClose
+    Stopped -> Open    : OpenClose
+    Playing -> Open    : OpenClose
+    Playing -> Paused  : Pause
+    Playing -> Stopped : Stop
+    Paused  -> Stopped : Stop
+    Empty   -> Stopped : CdDetected / process_play [good_disk_format || is_cd]
+    Stopped -> Stopped : Stop
+
+    Empty   : entry enter::empty
+    Empty   : exit exit::empty
+    Empty   : flag InEmpty
+    Open    : entry enter::open
+    Open    : exit exit::open
+    Open    : flag InOpen
+    Stopped : entry enter::stopped
+    Stopped : exit exit::stopped
+    Stopped : flag InStopped
+    Playing : entry enter::playing
+    Playing : exit exit::playing
+    Playing : flag InPlaying
+    Paused  : entry enter::paused
+    Paused  : exit exit::paused
+    Paused  : flag InPaused
+@enduml

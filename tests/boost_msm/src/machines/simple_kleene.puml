@@ -1,0 +1,13 @@
+' Boost.MSM: test/SimpleKleene.cpp
+@startuml SimpleKleene
+    [*]    -> State0
+    ' Not swapped, although Boost tries conflicting transitions bottom to top. It takes `*` right away and
+    ' never tries the first transition. This order also covers `*` after a guard has rejected the event.
+    State0 -> State1 : Event0 / action0 [guard_false]
+    State0 -> State1 : *      / action1 [guard_true]
+
+    State0 : entry enter::state0
+    State0 : exit exit::state0
+    State1 : entry enter::state1
+    State1 : exit exit::state1
+@enduml
