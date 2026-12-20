@@ -169,12 +169,27 @@ impl<C: Context> StateMachine<C> {
         {}
     }
 
+    /// Like `do_handle_deferred` in the `back11` back-end of Boost MSM 1.93: every deferred event
+    /// is retried once, oldest first. As soon as one of them is handled or rejected instead of
+    /// deferred again, the others go back to their original order and are retried from the start,
+    /// as the new state may handle more of them. Each round removes an event, so this ends.
     fn retry_deferred(&mut self) {
-        for _ in 0..self.deferred.len() {
-            let Some(event) = self.deferred.pop_front() else {
-                break;
-            };
-            self.dispatch(event);
+        'round: loop {
+            let mut deferred_again = 0;
+            for _ in 0..self.deferred.len() {
+                let Some(event) = self.deferred.pop_front() else {
+                    break;
+                };
+                let reaction = self.dispatch(event);
+                if reaction.deferred {
+                    deferred_again += 1; // `dispatch` put it at the back
+                } else if reaction.handled || reaction.rejected {
+                    // The events deferred again come before the ones not tried yet.
+                    self.deferred.rotate_right(deferred_again);
+                    continue 'round;
+                }
+            }
+            return;
         }
     }
 

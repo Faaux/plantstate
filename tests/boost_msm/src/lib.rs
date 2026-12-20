@@ -9,6 +9,8 @@
 //!   differs from what a test expects, the test checks for the value of `plantstate` and a comment
 //!   has the one of Boost.
 //!
+//! `retry_rules` is not from Boost. It checks a rule for deferred events which no test of Boost covers.
+//!
 //! # Not ported
 //!
 //! | Test | Reason |
@@ -57,6 +59,7 @@ pub mod only_string_puml;
 pub mod orthogonal_deferred;
 pub mod orthogonal_deferred3;
 pub mod orthogonal_deferred4;
+pub mod retry_rules;
 pub mod root_sm;
 pub mod simple_euml;
 pub mod simple_internal;

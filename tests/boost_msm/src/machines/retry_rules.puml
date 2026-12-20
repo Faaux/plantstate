@@ -1,0 +1,12 @@
+' Not from Boost. When a guard rejects a retried event, `back11` retries the others from the start again.
+@startuml RetryRules
+    [*]     -> Waiting
+    Waiting -> Waiting : -Ping / defer
+    Waiting -> Waiting : -Pong / defer
+    Waiting -> Ready   : Go
+    Ready   -> Ready   : -Ping / defer
+    Ready   -> Ready   : -Pong [accepts_pong]
+    --
+    [*]  -> Echo
+    Echo -> Echo : -Ping / count_ping
+@enduml

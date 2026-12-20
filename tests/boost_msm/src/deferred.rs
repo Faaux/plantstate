@@ -169,9 +169,10 @@ fn action_deferred() {
     assert_eq!(take(&mut fsm.log.event1_ids).len(), 1);
     assert_eq!(take(&mut fsm.log.event2_calls), 2);
 
-    // `Event2` is no longer deferred, `Event1` still is. Both are handled once more.
+    // `Event2` is no longer deferred, `Event1` still is. Both are handled once more, and `Event1` once
+    // again after `Event2`, as the retries start over then. Boost expects one call for each.
     fsm.process_event(FromDeferAllToDeferEvent1);
-    assert_eq!(take(&mut fsm.log.event1_ids).len(), 1);
+    assert_eq!(take(&mut fsm.log.event1_ids).len(), 2);
     assert_eq!(take(&mut fsm.log.event2_calls), 1);
 
     // `Event1` is no longer deferred either and handled one last time.

@@ -48,9 +48,8 @@ fn back_many_deferred_transitions() {
     sm1.process_event(Event4);
     assert!(sm1.is_flag_set::<InState5>());
 
-    // Not checked in Boost. `Event1` is still deferred, as every event is only retried once. Boost 1.93
-    // starts over whenever it has handled a deferred event, so it gets 4, 2, 1, 3.
-    assert_eq!(sm1.processed_events, [4, 2, 3]);
+    // Not checked in Boost. After `Event2`, the retries start over, so `Event1` comes before `Event3`.
+    assert_eq!(sm1.processed_events, [4, 2, 1, 3]);
 }
 
 #[test]
