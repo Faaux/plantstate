@@ -12,7 +12,7 @@ categories = ["development-tools::build-utils"]
 
 [dependencies]
 handlebars = "6.4.4"
-plantstate-puml = { version = "0.1.1", path = "../plantstate-puml" }
+plantstate-puml = { version = "0.2.0", path = "../plantstate-puml" }
 prettyplease = "0.3.0"
 serde = { version = "1.0.230", features = ["derive"] }
 syn = { version = "3.0.10", default-features = false, features = ["full", "parsing"] }
