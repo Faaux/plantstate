@@ -156,7 +156,7 @@ fn ancestor(depth: usize) -> String {
     "super::".repeat(depth - 1) + "super"
 }
 
-/// `user` aliases the module containing `include_machine!`. Rust only allows `super`
+/// `user` re-exports the module containing `include_machine!`. Rust only allows `super`
 /// at the start of a path, so an explicit parent needs the full path instead.
 fn resolve_function(path: &str, depth: usize) -> String {
     let path = path.strip_prefix("self::").unwrap_or(path);

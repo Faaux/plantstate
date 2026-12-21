@@ -2,8 +2,11 @@ pub use self::{{internal}}::{{states_type}};
 
 mod {{internal}} {
     use ::plantstate::callback;
-    use {{diagram_path}} as diagram;
-    use {{user_path}} as user;
+    {{!-- Rust 1.88 cannot rename `super`, so `diagram` is imported by name and `user` re-exports the whole module. --}}
+    use {{user_path}}::{{@root.root.module}} as diagram;
+    mod user {
+        pub(super) use super::{{user_path}}::*;
+    }
 
     mod states {
         {{#each composites}}
