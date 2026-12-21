@@ -1,7 +1,10 @@
 pub use self::{{api_module}}::{ {{api.event}}, {{api.machine}}, {{api.queue}} };
 
 mod {{api_module}} {
-    use super::super as user;
+    {{!-- Rust 1.88 cannot rename `super`. --}}
+    mod user {
+        pub(super) use super::super::super::*;
+    }
     use super::{{root.states_type}};
     {{#if all_events}}
     use super::{{payloads}} as payloads;
