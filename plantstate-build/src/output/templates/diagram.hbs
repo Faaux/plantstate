@@ -54,6 +54,10 @@ pub mod {{module_name name}} {
             states.dispatch(self, event, queue)
         }
 
+        fn exit(&mut self, states: &mut {{name}}States, event: &{{name}}Event, queue: &mut {{name}}Queue) {
+            states.exit(self, event, queue);
+        }
+
         fn unhandled(&mut self, event: &{{name}}Event, queue: &mut {{name}}Queue) {
             Hooks::on_unhandled(self, event, queue);
         }
@@ -61,7 +65,7 @@ pub mod {{module_name name}} {
 
     #[allow(clippy::enum_variant_names, reason = "the variants are the events of the diagram")]
     pub enum {{name}}Event {
-        /// Initial entry and anonymous transitions.
+        /// Initial entry, anonymous transitions and the exit on drop.
         NoEvent,
         {{#each all_events}}
         {{name}}({{path}}),

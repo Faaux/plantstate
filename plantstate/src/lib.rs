@@ -84,7 +84,7 @@
 //! # Contents
 //!
 //! - [`StateMachine`] owns the context and the active states, and derefs to the context. The
-//!   generated `PlayerMachine` adds `process_event` to it.
+//!   generated `PlayerMachine` adds `process_event` to it. Dropping it exits the active states.
 //! - [`Outcome`] is what happened to the event passed to `process_event`.
 //! - [`Hooks`] has to be implemented for the context, but every function in it is optional.
 //! - [`Queue`] is how actions post events. They are processed before `process_event` returns.
@@ -112,7 +112,7 @@ use std::{
 const TARGET: &str = "plantstate";
 
 /// What the user gets to see.
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Outcome {
     Handled,
     Deferred,
@@ -189,6 +189,14 @@ pub trait Context: Sized {
         event: &Self::Event,
         queue: &mut Queue<Self::Event>,
     ) -> Reaction;
+
+    /// Exits the active states, when the state machine is dropped.
+    fn exit(
+        &mut self,
+        states: &mut Self::States,
+        event: &Self::Event,
+        queue: &mut Queue<Self::Event>,
+    );
 
     fn unhandled(&mut self, event: &Self::Event, queue: &mut Queue<Self::Event>);
 }
@@ -331,6 +339,17 @@ impl<C: Context> StateMachine<C> {
 
     pub fn is_flag_set<F: Flag<C>>(&self) -> bool {
         F::is_set(&self.states)
+    }
+}
+
+/// Exits the active states, inner to outer. Events posted by exit actions are dropped.
+impl<C: Context> Drop for StateMachine<C> {
+    fn drop(&mut self) {
+        #[cfg(feature = "tracing")]
+        let _span = tracing::debug_span!(target: TARGET, "stop", machine = %C::NAME).entered();
+
+        self.context
+            .exit(&mut self.states, &C::NO_EVENT, &mut self.posted);
     }
 }
 

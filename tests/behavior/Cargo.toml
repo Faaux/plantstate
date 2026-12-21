@@ -1,0 +1,15 @@
+[package]
+name = "behavior"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dev-dependencies]
+plantstate = { path = "../../plantstate" }
+
+[build-dependencies]
+plantstate-build = { path = "../../plantstate-build" }
+
+[lints]
+workspace = true
