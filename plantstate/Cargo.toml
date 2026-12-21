@@ -11,7 +11,7 @@ keywords = ["state-machine", "plantuml", "statechart", "hsm", "uml"]
 categories = ["rust-patterns"]
 
 [dependencies]
-tracing = { version = "0.1.45", default-features = false, features = ["std"], optional = true }
+tracing = { version = "0.1.44", default-features = false, features = ["std"], optional = true }
 
 [features]
 tracing = ["dep:tracing"]
