@@ -196,7 +196,15 @@ fn braces(input: &str) -> ParseResult<'_, ()> {
 fn transition(input: &str) -> ParseResult<'_, Transition<'_>> {
     let (input, source) = endpoint(input)?;
     let (input, _) = spaced(arrow).parse(input)?;
-    let (input, target) = combinator::cut(endpoint).parse(input)?;
+    // After the arrow, a line like `title -> B` cannot be a layout directive.
+    combinator::cut(|input| transition_after_arrow(input, source)).parse(input)
+}
+
+fn transition_after_arrow<'src>(
+    input: &'src str,
+    source: Endpoint<'src>,
+) -> ParseResult<'src, Transition<'src>> {
+    let (input, target) = endpoint(input)?;
     let (input, colon) = combinator::opt(spaced(character::char(':'))).parse(input)?;
     if colon.is_none() {
         let (input, _) = end_of_line(input)?;
@@ -944,6 +952,19 @@ mod tests {
             title A -> B : c
         ";
         assert_eq!(parse_statements(source), []);
+    }
+
+    #[test]
+    fn malformed_transitions_are_not_directives() {
+        for (line, column) in [
+            ("title -> B : Go [ready] / act", 25),
+            ("hide -> B extra", 11),
+        ] {
+            assert_eq!(
+                parse_invalid_line(line),
+                format!("2:{column}: expected end of line")
+            );
+        }
     }
 
     #[test]
