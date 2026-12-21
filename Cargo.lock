@@ -22,7 +22,7 @@ dependencies = [
 
 [[package]]
 name = "boost_msm"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "plantstate",
  "plantstate-build",
@@ -81,7 +81,7 @@ dependencies = [
 
 [[package]]
 name = "debug_demo"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "plantstate",
  "plantstate-build",
@@ -301,14 +301,14 @@ checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "plantstate"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "tracing",
 ]
 
 [[package]]
 name = "plantstate-build"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "handlebars",
  "plantstate-puml",
@@ -320,7 +320,7 @@ dependencies = [
 
 [[package]]
 name = "plantstate-puml"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "nom",
  "unicode-ident",

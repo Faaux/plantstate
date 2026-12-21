@@ -1,10 +1,9 @@
 //! Generates Rust code from the PlantUML diagrams in a folder. Meant to be used in a build script.
 //!
+//! Call [`generate`] from `build.rs`:
+//!
 //! ```no_run
-//! // build.rs
-//! fn main() {
-//!     plantstate_build::generate(["src/machines"]);
-//! }
+//! plantstate_build::generate(["src/machines"]);
 //! ```
 //!
 //! The generated code is included with `plantstate::include_machine!` and runs on `plantstate`.
