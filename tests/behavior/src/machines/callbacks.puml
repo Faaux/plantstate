@@ -1,5 +1,6 @@
 @startuml Callbacks
     [*] -> Idle
+    Idle : flag Idle
     Idle -> Idle : Run / first, second, third, fourth [empty && generic && idle && allowed]
     Idle -> Idle : -Posted / delivered
 @enduml

@@ -38,7 +38,7 @@ mod {{api_module}} {
         }
 
         fn enter(&mut self, event: &{{api.event}}, queue: &mut {{api.queue}}) -> {{root.states_type}} {
-            {{root.states_type}}::enter(self, event, queue)
+            {{root.states_type}}::enter(self, event, queue, &mut [0; {{flag_count}}])
         }
 
         fn dispatch(
@@ -47,11 +47,19 @@ mod {{api_module}} {
             event: &{{api.event}},
             queue: &mut {{api.queue}},
         ) -> ::plantstate::Reaction {
-            states.dispatch(self, event, queue)
+            let mut flags = [0; {{flag_count}}];
+            {{#if all_flags}}
+            states.collect_flags(&mut flags);
+            {{/if}}
+            states.dispatch(self, event, queue, &mut flags)
         }
 
         fn exit(&mut self, states: &mut {{root.states_type}}, event: &{{api.event}}, queue: &mut {{api.queue}}) {
-            states.exit(self, event, queue);
+            let mut flags = [0; {{flag_count}}];
+            {{#if all_flags}}
+            states.collect_flags(&mut flags);
+            {{/if}}
+            states.exit(self, event, queue, &mut flags);
         }
 
         fn unhandled(&mut self, event: &{{api.event}}, queue: &mut {{api.queue}}) {
@@ -80,6 +88,8 @@ mod {{api_module}} {
     {{/each}}
     {{#each all_flags}}
     impl ::plantstate::Flag<user::{{@root.name}}> for super::{{name}} {
+        const INDEX: usize = {{@index}};
+
         fn is_set(states: &{{@root.root.states_type}}) -> bool {
             states.{{method}}()
         }

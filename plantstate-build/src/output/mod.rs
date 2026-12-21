@@ -136,7 +136,7 @@ mod tests {
             "{code}"
         );
         assert!(
-            code.contains("if callback::guard(user::g, context, event, queue) {"),
+            code.contains("if callback::guard(user::g, context, event, queue, flags) {"),
             "{code}"
         );
         let start = code.find("fn a_on_no_event(").unwrap();
@@ -150,7 +150,8 @@ mod tests {
 
     #[test]
     fn renders_guards() {
-        let call = |path: &str| format!("callback::guard(user::{path}, context, payload, queue)");
+        let call =
+            |path: &str| format!("callback::guard(user::{path}, context, payload, queue, flags)");
         let (a, b, c) = (call("a"), call("m::b"), call("c"));
         for (guard, expected) in [
             ("a", a.clone()),

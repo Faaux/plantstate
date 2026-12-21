@@ -87,9 +87,9 @@
 //!   generated `PlayerMachine` adds `process_event` to it. Dropping it exits the active states.
 //! - [`Outcome`] is what happened to the event passed to `process_event`.
 //! - [`Hooks`] has to be implemented for the context, but every function in it is optional.
-//! - [`Machine`] lets transition guards and actions post events.
+//! - [`Machine`] lets transition guards and actions post events and read active flags.
 //!   After the context they can take the event, the machine, both in that order, or neither.
-//! - [`Queue`] lets entry and exit actions post events.
+//! - [`Queue`] and [`Flags`] give entry and exit callbacks access to posted events and flags.
 //! - [`include_machine!`] includes the generated code.
 //!
 //! [`Context`], [`Reaction`] and [`Flag`] are for the generated code.
@@ -105,6 +105,7 @@
 
 use std::{
     collections::VecDeque,
+    marker::PhantomData,
     ops::{Deref, DerefMut},
 };
 
@@ -222,7 +223,34 @@ impl<E> Queue<E> {
 }
 
 pub trait Flag<C: Context> {
+    const INDEX: usize;
+
     fn is_set(states: &C::States) -> bool;
+}
+
+/// Optional last argument of entry and exit guards and actions.
+/// For transition callbacks use [`Machine`] instead.
+///
+/// A state contributes its flags from just before its entry actions until just after
+/// its exit actions, including on startup and drop. An external transition's actions
+/// run between exit and entry. Earlier regions' changes are visible immediately.
+pub struct Flags<'a, C> {
+    counts: &'a [usize],
+    context: PhantomData<fn() -> C>,
+}
+
+impl<'a, C: Context> Flags<'a, C> {
+    fn new(counts: &'a [usize]) -> Self {
+        Self {
+            counts,
+            context: PhantomData,
+        }
+    }
+
+    /// True if at least one active state has `F`, including parents and other regions.
+    pub fn is_flag_set<F: Flag<C>>(&self) -> bool {
+        self.counts[F::INDEX] != 0
+    }
 }
 
 pub struct StateMachine<C: Context> {
