@@ -79,4 +79,4 @@ pub use diagram::{
     Transition, TransitionKind, Trigger,
 };
 pub use parse_error::ParseError;
-pub use parser::parse;
+pub use parser::{is_valid_rust_identifier, parse};

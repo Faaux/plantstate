@@ -12,6 +12,7 @@ categories = ["parser-implementations"]
 
 [dependencies]
 nom = "8.0.0"
+syn = { version = "3.0.10", default-features = false, features = ["parsing"] }
 unicode-ident = "1.0"
 
 [lints]
