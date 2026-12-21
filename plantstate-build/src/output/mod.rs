@@ -1,25 +1,20 @@
-//! Phase 4: generates the code for a valid model and writes it to a file.
-//!
-//! [`view`] prepares the data, the code itself is in the templates.
-
-mod names;
-mod view;
+//! Phase 5: render a fully named diagram and write it to a file.
 
 use std::path::{Path, PathBuf};
 use std::{env, fs, io};
 
 use handlebars::{Handlebars, handlebars_helper};
 
-use crate::model::Diagram;
+use crate::names::Diagram;
 
-handlebars_helper!(module_name: |name: str| names::to_module_name(name));
 handlebars_helper!(string_literal: |text: str| format!("{text:?}"));
 
-const TEMPLATES: [(&str, &str); 5] = [
-    // The whole file, rendered with a `view::Diagram`.
+const TEMPLATES: [(&str, &str); 7] = [
+    // The whole file, rendered with a `Diagram`.
     ("diagram", include_str!("templates/diagram.hbs")),
-    // The content of a module, rendered with a `view::Machine`. Used for the root and, recursively,
-    // for all composite states.
+    ("api", include_str!("templates/api.hbs")),
+    // A public module and its private implementation, recursively for each composite.
+    ("module", include_str!("templates/module.hbs")),
     ("machine", include_str!("templates/machine.hbs")),
     // What happens once a transition is taken, rendered with a `Transition`.
     ("transition", include_str!("templates/transition.hbs")),
@@ -36,7 +31,6 @@ pub fn render(diagram: &Diagram) -> String {
     let mut handlebars = Handlebars::new();
     handlebars.set_strict_mode(true);
     handlebars.register_escape_fn(|text| text.into());
-    handlebars.register_helper("module_name", Box::new(module_name));
     handlebars.register_helper("string_literal", Box::new(string_literal));
     for (name, template) in TEMPLATES {
         handlebars
@@ -44,7 +38,7 @@ pub fn render(diagram: &Diagram) -> String {
             .expect("the templates are valid");
     }
     handlebars
-        .render("diagram", &view::Diagram::new(diagram))
+        .render("diagram", diagram)
         .expect("the templates match the data")
 }
 
@@ -89,7 +83,8 @@ mod tests {
     /// Renders a diagram with the given content.
     fn render_body(body: &str) -> String {
         let source = format!("@startuml M\n{body}\n@enduml");
-        render(&transform(&plantstate_puml::parse(&source).unwrap()))
+        let diagram = transform(&plantstate_puml::parse(&source).unwrap());
+        render(&crate::names::resolve(&diagram).unwrap())
     }
 
     /// The doc comment of the function `name`.
@@ -136,8 +131,11 @@ mod tests {
     fn anonymous_transitions_have_no_payload() {
         let code = render_body("[*] -> A\nA -> B : / a [g]\nA -> A : *\nB -> A : E");
 
-        assert!(code.contains("(Self::A(_), MEvent::NoEvent) =>"), "{code}");
-        assert!(code.contains("if g(context, event) {"), "{code}");
+        assert!(
+            code.contains("(Self::A(_), diagram::MEvent::NoEvent) =>"),
+            "{code}"
+        );
+        assert!(code.contains("if user::g(context, event) {"), "{code}");
         let start = code.find("fn a_on_no_event(").unwrap();
         let end = start + code[start..].find("Reaction::REJECTED").unwrap();
         assert!(!code[start..end].contains("payload"), "{code}");
@@ -150,15 +148,15 @@ mod tests {
     #[test]
     fn renders_guards() {
         for (guard, expected) in [
-            ("a", "a(context, payload)"),
-            ("!a", "!a(context, payload)"),
+            ("a", "user::a(context, payload)"),
+            ("!a", "!user::a(context, payload)"),
             (
                 "!(a && m::b) || c",
-                "!(a(context, payload) && m::b(context, payload)) || c(context, payload)",
+                "!(user::a(context, payload) && user::m::b(context, payload)) || user::c(context, payload)",
             ),
             (
                 "(a || b) && c",
-                "(a(context, payload) || b(context, payload)) && c(context, payload)",
+                "(user::a(context, payload) || user::b(context, payload)) && user::c(context, payload)",
             ),
         ] {
             let code = render_body(&format!("[*] -> A\nA -> A : E [{guard}]"));

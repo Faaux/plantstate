@@ -5,39 +5,14 @@ use std::collections::HashSet;
 use plantstate_puml::Trigger;
 
 use crate::error::GenerationError;
-use crate::model::{Diagram, INITIAL_OR_FINAL, Machine, Region, State, Transition, event_name};
+use crate::model::{Diagram, INITIAL_OR_FINAL, Machine, Region, State, Transition};
 
 pub fn validate(diagram: &Diagram) -> Result<(), GenerationError> {
-    // Every event is a variant of the same enum, no matter which module it is from.
-    let mut variants = HashSet::from(["NoEvent"]);
-    for path in &diagram.events {
-        insert_unique(&mut variants, event_name(path))?;
-    }
-
-    // The generated states and flags would hide any type of the user with the same name.
-    let mut names = HashSet::from([diagram.name]);
-    for path in &diagram.events {
-        let path = path.strip_prefix("self::").unwrap_or(path);
-        if !path.contains("::") {
-            insert_unique(&mut names, path)?;
-        }
-    }
-    for flag in &diagram.flags {
-        insert_unique(&mut names, flag)?;
-    }
-
-    validate_machine(&diagram.root, &names)
+    validate_machine(&diagram.root, &HashSet::new())
 }
 
-fn insert_unique<'a>(names: &mut HashSet<&'a str>, name: &'a str) -> Result<(), GenerationError> {
-    if names.insert(name) {
-        Ok(())
-    } else {
-        Err(GenerationError::NameClash(name.into()))
-    }
-}
-
-/// `outer_names` are all names which cannot be used for a state in here.
+/// A reference to an enclosing state would cross a composite boundary. Sibling
+/// composites can independently contain a state with the same name.
 fn validate_machine(machine: &Machine, outer_names: &HashSet<&str>) -> Result<(), GenerationError> {
     let mut names = outer_names.clone();
     for state in machine.regions.iter().flat_map(|region| &region.states) {
@@ -47,7 +22,9 @@ fn validate_machine(machine: &Machine, outer_names: &HashSet<&str>) -> Result<()
         if state.name.contains('.') {
             return unsupported("references to nested states are", state.name);
         }
-        insert_unique(&mut names, state.name)?;
+        if !names.insert(state.name) {
+            return Err(GenerationError::NameClash(state.name.into()));
+        }
     }
 
     for (index, region) in machine.regions.iter().enumerate() {
@@ -204,10 +181,6 @@ mod tests {
             assert_eq!(check(body).unwrap_err().to_string(), expected, "{body}");
         }
         for body in [
-            "[*] -> E\nE -> A : E",                                     // state and event
-            "[*] -> M",                                                 // state and context
-            "[*] -> F\nF : flag F",                                     // state and flag
-            "[*] -> A\nA -> A : E\nA -> A : m::E",                      // two events
             "[*] -> A\n--\n[*] -> A",                                   // two regions
             "[*] -> A\nstate A {\n[*] -> B\n}\nstate A {\n[*] -> C\n}", // two bodies
             &nested("B -> A : E"), // leaves the composite state

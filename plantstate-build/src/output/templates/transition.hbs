@@ -6,10 +6,10 @@ self.exit(context, event, queue);
 {{this}}(context, {{../argument}}, queue);
 {{/each}}
 {{#unless internal}}
-*self = Self::{{target}}({{target}}::enter(context, event, queue));
+*self = Self::{{target}}(states::{{target}}::enter(context, event, queue));
 {{/unless}}
 {{#if condition}}
-return Reaction::{{reaction}};
+return ::plantstate::Reaction::{{reaction}};
 {{else}}
-Reaction::{{reaction}}
+::plantstate::Reaction::{{reaction}}
 {{/if}}

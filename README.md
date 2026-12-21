@@ -89,7 +89,7 @@ fn main() {
 | Entry, exit | `fn(&mut Player, &PlayerEvent, &mut PlayerQueue)` | Gets the event enum, because different events can lead here. |
 | Hooks | `impl Hooks for Player {}` | Required, but every function in it is optional. |
 
-- **Lookup:** guards and actions are free functions. The diagram names them, and events, by Rust path (`actions::skip`). Paths are resolved from the module that calls `include_machine!`.
+- **Lookup:** guards and actions are free functions. The diagram names them, and events, by Rust path (`actions::skip`). Paths are resolved from the module that calls `include_machine!`, even inside composite states. Use `crate::` for the crate root and `::other_crate::` for an external crate.
 - **Sharing an action:** an action used with several event types has to be generic, e.g. `fn log<E>(_: &mut Player, _: &E, _: &mut PlayerQueue)`.
 - **`*` and anonymous transitions:** their guards and actions get `&PlayerEvent`, as there is no single event type.
 - **No event:** for the initial entry, anonymous transitions and the exit on drop, the event is `PlayerEvent::NoEvent`.
@@ -166,6 +166,16 @@ An event that two regions defer is stored once, and there is a single queue for 
 | `player` | Module with the generated code and the flags |
 
 A composite state `Playing` gets its own module, `player::playing`, so two composite states can both contain an `Idle`. Dispatch is one `match` per region on state and event. The transitions for a state and an event are a function such as `stopped_on_play`, with their diagram lines as its doc comment.
+
+### Names
+
+Diagram names and generated identifiers must be valid Rust identifiers, not keywords or raw identifiers. The generator reports conflicting public names instead of renaming them. It only adds numeric suffixes to private helpers.
+
+- States, events and flags can share a name. For instance, `Ready : flag Ready` sets `player::Ready` without hiding an event type `Ready` in your module.
+- Diagrams and composite states generate snake-case modules. `Match` would generate the keyword `match`, and a lowercase context `player` would conflict with its own module. Use a name like `MatchPlayer` instead.
+- Simple states `HttpReady` and `HTTPReady` can coexist. As sibling composites they would both generate `http_ready`, and as flags they would both generate the public accessor `is_http_ready`. Both cases are errors.
+- The event enum uses the last component of each event path. `audio::Play` and `video::Play` would both need a `Play` variant, and `NoEvent` is reserved. Use distinct Rust import aliases in the diagram in these cases.
+- Leave the four names in the table above free in the module that calls `include_machine!`. Flags live inside `player`, alongside `PlayerEvent`, `PlayerQueue`, `PlayerMachine`, `PlayerStates` and the composite modules, so they cannot reuse those names.
 
 ## Limits
 

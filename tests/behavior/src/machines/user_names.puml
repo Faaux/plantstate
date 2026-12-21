@@ -1,0 +1,30 @@
+@startuml Context
+    [*] -> Actions
+    state Actions {
+        [*] -> Outcome
+        Outcome : flag Outcome
+        Outcome -> ContextEvent : Outcome / queue [payload]
+        ContextEvent : entry self::event
+        ContextEvent -> ContextQueue : String / actions::log
+        ContextQueue -> ContextStates : std::time::Duration / super::user_names::actions::log
+        ContextStates : flag Logged
+    }
+
+    --
+    [*] -> Context
+    Context -> Queue : Go
+    Queue -> Hooks : Go
+    Hooks -> StateMachine : Go
+    StateMachine -> Into : Go
+    Into -> From : Go
+    From -> Reaction : Go
+    Reaction -> Flag : Go
+    Flag -> ContextRegion1 : Go
+    ContextRegion1 : flag Marked
+
+    --
+    [*] -> Api
+    state Api {
+        [*] -> Payloads
+    }
+@enduml

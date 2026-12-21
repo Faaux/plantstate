@@ -1,36 +1,26 @@
-{{#each composites}}
-use {{module_name name}}::{{name}}States as {{name}};
-{{/each}}
-
-{{!-- The states of {{name}} --}}
-
-{{#each simple_states}}
-struct {{name}};
-{{/each}}
-
 {{#each regions}}
 #[allow(clippy::enum_variant_names, reason = "the variants are the states of the diagram")]
-enum {{../name}}Region{{@index}} {
+enum {{region_type}} {
     {{#each states}}
-    {{this}}({{this}}),
+    {{this}}(states::{{this}}),
     {{/each}}
 }
 
 {{/each}}
-pub struct {{name}}States {
+pub struct {{states_type}} {
     {{#each regions}}
-    region_{{@index}}: {{../name}}Region{{@index}},
+    {{field}}: {{region_type}},
     {{/each}}
 }
 
-impl {{name}}States {
+impl {{states_type}} {
     /// Outer to inner, regions top to bottom.
     pub fn enter({{> parameters}}) -> Self {
         ::plantstate::trace::enter("{{name}}");
         {{> behaviors entry}}
         Self {
             {{#each regions}}
-            region_{{@index}}: {{../name}}Region{{@index}}::{{initial}}({{initial}}::enter(context, event, queue)),
+            {{field}}: {{region_type}}::{{initial}}(states::{{initial}}::enter(context, event, queue)),
             {{/each}}
         }
     }
@@ -38,29 +28,29 @@ impl {{name}}States {
     /// Exact reverse of `enter`.
     pub fn exit(&mut self, {{> parameters}}) {
         {{#each exit_order}}
-        self.region_{{this}}.exit(context, event, queue);
+        self.{{this}}.exit(context, event, queue);
         {{/each}}
         ::plantstate::trace::exit("{{name}}");
         {{> behaviors exit}}
     }
 
     /// Every region gets the event, top to bottom.
-    pub fn dispatch(&mut self, {{> parameters}}) -> Reaction {
-        Reaction::UNHANDLED
+    pub fn dispatch(&mut self, {{> parameters}}) -> ::plantstate::Reaction {
+        ::plantstate::Reaction::UNHANDLED
             {{#each regions}}
-            .merge(self.region_{{@index}}.dispatch(context, event, queue))
+            .merge(self.{{field}}.dispatch(context, event, queue))
             {{/each}}
     }
     {{#each flags}}
 
-    pub fn is_{{module_name name}}(&self) -> bool {
-        {{#each regions}}{{#unless @first}} || {{/unless}}self.region_{{this}}.is_{{module_name ../name}}(){{/each}}
+    pub fn {{method}}(&self) -> bool {
+        {{#each regions}}{{#unless @first}} || {{/unless}}self.{{this}}.{{../method}}(){{/each}}
     }
     {{/each}}
 }
 
 {{#each simple_states}}
-impl {{name}} {
+impl states::{{name}} {
     fn enter({{> parameters}}) -> Self {
         ::plantstate::trace::enter("{{name}}");
         {{> behaviors entry}}
@@ -82,24 +72,24 @@ match self {
     {{#each composite_names}}
     Self::{{this}}(state) => state.dispatch(context, event, queue),
     {{/each}}
-    _ => Reaction::UNHANDLED,
+    _ => ::plantstate::Reaction::UNHANDLED,
 }
 {{/inline}}
 {{#*inline "own"}}
 match (&*self, event) {
     {{#each dispatch_entries}}
-    (Self::{{state}}(_), {{@root.name}}Event::{{event}}{{#if payload}}(payload){{/if}}) => {
-        self.{{module_name state}}_on_{{module_name event}}(context, event, {{#if payload}}payload, {{/if}}queue)
+    (Self::{{state}}(_), diagram::{{@root.api.event}}::{{event}}{{#if payload}}(payload){{/if}}) => {
+        self.{{method}}(context, event, {{#if payload}}payload, {{/if}}queue)
     }
     {{/each}}
-    _ => Reaction::UNHANDLED,
+    _ => ::plantstate::Reaction::UNHANDLED,
 }
 {{/inline}}
-impl {{../name}}Region{{@index}} {
+impl {{region_type}} {
     {{#if composite_names}}{{#if dispatch_entries}}
     /// Children first. The state itself only gets the event if they did not consume it.
     {{/if}}{{/if}}
-    fn dispatch(&mut self, {{> parameters}}) -> Reaction {
+    fn dispatch(&mut self, {{> parameters}}) -> ::plantstate::Reaction {
         {{!-- Without composite states or without transitions, the parts which would do nothing are
         left out, as clippy warns about them. --}}
         {{#if composite_names}}
@@ -117,7 +107,7 @@ impl {{../name}}Region{{@index}} {
         {{else if dispatch_entries}}
         {{> own}}
         {{else}}
-        Reaction::UNHANDLED
+        ::plantstate::Reaction::UNHANDLED
         {{/if}}
     }
 
@@ -130,19 +120,19 @@ impl {{../name}}Region{{@index}} {
     }
     {{#each flags}}
 
-    fn is_{{module_name name}}(&self) -> bool {
+    fn {{method}}(&self) -> bool {
         {{#if composite_names}}
         match self {
             {{#if states}}
             {{#each states}}{{#unless @first}} | {{/unless}}Self::{{this}}(_){{/each}} => true,
             {{/if}}
             {{#each composite_names}}
-            Self::{{this}}(state) => state.is_{{module_name ../name}}(),
+            Self::{{this}}(state) => state.{{../method}}(),
             {{/each}}
             _ => false,
         }
         {{else}}
-        matches!(self, {{#each states}}{{#unless @first}} | {{/unless}}Self::{{this}}(_){{/each}})
+        ::core::matches!(self, {{#each states}}{{#unless @first}} | {{/unless}}Self::{{this}}(_){{/each}})
         {{/if}}
     }
     {{/each}}
@@ -163,15 +153,15 @@ impl {{../name}}Region{{@index}} {
     {{/each}}
     /// ```
     {{/if}}
-    fn {{module_name state}}_on_{{module_name event}}(
+    fn {{method}}(
         &mut self,
-        context: &mut {{@root.name}},
-        event: &{{@root.name}}Event,
+        context: &mut user::{{@root.name}},
+        event: &diagram::{{@root.api.event}},
         {{#if payload}}
-        payload: &{{payload}},
+        payload: &diagram::{{@root.payloads}}::{{payload}},
         {{/if}}
-        queue: &mut {{@root.name}}Queue,
-    ) -> Reaction {
+        queue: &mut diagram::{{@root.api.queue}},
+    ) -> ::plantstate::Reaction {
         {{#each transitions}}
         {{#if condition}}
         if {{condition}} {
@@ -183,18 +173,10 @@ impl {{../name}}Region{{@index}} {
         {{/if}}
         {{/each}}
         {{#if can_reject}}
-        Reaction::REJECTED
+        ::plantstate::Reaction::REJECTED
         {{/if}}
     }
     {{/each}}
-}
-
-{{/each}}
-{{#each composites}}
-pub mod {{module_name name}} {
-    use super::*;
-
-    {{> machine}}
 }
 
 {{/each}}
