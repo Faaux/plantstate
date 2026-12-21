@@ -2,12 +2,12 @@
 {{#if condition}}
 if {{condition}} {
     {{#each actions}}
-    {{this}}(context, event, queue);
+    callback::StateAction::run({{this}}, context, event, queue, flags);
     {{/each}}
 }
 {{else}}
 {{#each actions}}
-{{this}}(context, event, queue);
+callback::StateAction::run({{this}}, context, event, queue, flags);
 {{/each}}
 {{/if}}
 {{/each}}

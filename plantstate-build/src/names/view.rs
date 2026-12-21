@@ -1,7 +1,7 @@
 //! The data for the templates. Everything that is easier to decide in Rust than in a template is
 //! decided here, so the structs follow the generated code and not the diagram.
 
-use plantstate_puml::{Guard, Trigger};
+use plantstate_puml::Trigger;
 use serde::Serialize;
 
 use super::{
@@ -19,6 +19,7 @@ pub struct Diagram<'src> {
     payloads: String,
     all_events: Vec<Event<'src>>,
     all_flags: Vec<Flag<'src>>,
+    flag_count: usize,
     root: Machine<'src>,
 }
 
@@ -58,6 +59,7 @@ struct Machine<'src> {
     exit_order: Vec<String>,
     entry: Vec<Behavior>,
     exit: Vec<Behavior>,
+    own_flags: Vec<usize>,
     flags: Vec<MachineFlag>,
 }
 
@@ -73,6 +75,7 @@ struct State<'src> {
     name: &'src str,
     entry: Vec<Behavior>,
     exit: Vec<Behavior>,
+    own_flags: Vec<usize>,
 }
 
 /// The strings in here are Rust code and not just parts of the diagram, so they have to be owned.
@@ -176,6 +179,7 @@ impl<'src> Diagram<'src> {
             payloads: scope.allocate("payloads".into()),
             all_events,
             root,
+            flag_count: all_flags.len(),
             all_flags,
         })
     }
@@ -195,10 +199,17 @@ impl<'src> Machine<'src> {
         let mut simple_states = Vec::new();
         let mut composites = Vec::new();
         for state in machine.regions.iter().flat_map(|region| &region.states) {
+            let own_flags = symbols
+                .flags
+                .iter()
+                .enumerate()
+                .filter_map(|(index, flag)| state.flags.contains(&flag.name).then_some(index))
+                .collect();
             match &state.machine {
                 Some(machine) => composites.push(Self {
                     entry: behaviors(&state.entry, depth + 1),
                     exit: behaviors(&state.exit, depth + 1),
+                    own_flags,
                     ..Self::new(
                         symbols,
                         machine,
@@ -211,6 +222,7 @@ impl<'src> Machine<'src> {
                     name: state.name,
                     entry: behaviors(&state.entry, depth),
                     exit: behaviors(&state.exit, depth),
+                    own_flags,
                 }),
             }
         }
@@ -232,6 +244,7 @@ impl<'src> Machine<'src> {
             exit_order: (0..machine.regions.len()).rev().map(region_field).collect(),
             entry: Vec::new(),
             exit: Vec::new(),
+            own_flags: Vec::new(),
             flags: machine_flags(symbols.flags, machine),
         })
     }
@@ -386,7 +399,7 @@ impl<'src> DispatchEntry<'src> {
             condition: transition.guard.as_ref().map(|guard| {
                 format_guard(guard, &|path| {
                     let path = resolve_function(path, depth);
-                    format!("callback::guard({path}, context, {argument}, queue)")
+                    format!("callback::guard({path}, context, {argument}, queue, flags)")
                 })
             }),
             actions,
@@ -400,7 +413,12 @@ impl<'src> DispatchEntry<'src> {
 
 fn behaviors(behaviors: &[model::Behavior], depth: usize) -> Vec<Behavior> {
     let behaviors = behaviors.iter().map(|behavior| Behavior {
-        condition: condition(behavior.guard.as_ref(), "event", depth),
+        condition: behavior.guard.as_ref().map(|guard| {
+            format_guard(guard, &|path| {
+                let path = resolve_function(path, depth);
+                format!("callback::StateGuard::test({path}, context, event, flags)")
+            })
+        }),
         actions: resolve_all(&behavior.actions, depth),
     });
     behaviors.collect()
@@ -411,10 +429,4 @@ fn resolve_all(paths: &[&str], depth: usize) -> Vec<String> {
         .iter()
         .map(|path| resolve_function(path, depth))
         .collect()
-}
-
-/// Returns the Rust expression for a guard. `argument` is the variable passed to all functions in it.
-fn condition(guard: Option<&Guard>, argument: &str, depth: usize) -> Option<String> {
-    let call = |path: &str| format!("{}(context, {argument})", resolve_function(path, depth));
-    guard.map(|guard| format_guard(guard, &call))
 }

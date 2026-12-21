@@ -105,19 +105,34 @@ Always put the context first, then optionally the event by reference and the mac
 | `fn(&Player, Machine<'_, Player>) -> bool` | `fn(&mut Player, Machine<'_, Player>)` |
 | `fn(&Player, &Play, Machine<'_, Player>) -> bool` | `fn(&mut Player, &Play, Machine<'_, Player>)` |
 
-`Machine` can post events, but cannot re-enter the state machine. A callback can use it without taking an event:
+`Machine` can read flags in any region and post events, but cannot re-enter the state machine. For example, given `Playing : flag Spinning`, an anonymous guard in another region can read it without taking an event:
 
 ```rust
 use plantstate::Machine;
 
-fn stop(_: &mut Player, mut machine: Machine<'_, Player>) {
-    machine.post(Stop);
+fn spinning(_: &Player, machine: Machine<'_, Player>) -> bool {
+    machine.is_flag_set::<player::Spinning>()
+}
+
+fn stop_if_spinning(_: &mut Player, mut machine: Machine<'_, Player>) {
+    if machine.is_flag_set::<player::Spinning>() {
+        machine.post(Stop);
+    }
 }
 ```
 
-Posts are processed after the current event, before `process_event` returns. A guard's posts are queued even if the guard rejects. Existing actions taking `(&mut Player, &Play, &mut PlayerQueue)` still work.
+Posts are processed after the current event, before `process_event` returns. A guard's posts are queued even if the guard rejects. Existing actions taking `(&mut Player, &Play, &mut PlayerQueue)` still work. To read flags as well, replace the queue argument with `mut machine: Machine<'_, Player>` and use `machine.post(...)`.
 
-Entry and exit actions still take `(&mut Player, &PlayerEvent, &mut PlayerQueue)` and post with `queue.post(Stop)`. Their guards take `(&Player, &PlayerEvent)`.
+Entry and exit actions still take `(&mut Player, &PlayerEvent, &mut PlayerQueue)` and post with `queue.post(Stop)`. Their guards take `(&Player, &PlayerEvent)`. Either can take an additional last argument `flags: plantstate::Flags<'_, Player>` to read `flags.is_flag_set::<player::Spinning>()`.
+
+### When flags are visible
+
+A flag is set while **any** state carrying it is active. A composite keeps its flags while its children change. The view reflects the point at which the callback runs:
+
+- Transition guards see the source state. Internal transitions keep it active throughout.
+- A state's flags become visible before its entry guards and actions, before its children enter. They remain visible through its exit guards and actions, after its children have exited. This also applies to initial entry and exit on drop.
+- External transition actions run after the source exits and before the target enters, even on a self-transition. Parents and other active regions still contribute their flags.
+- Later regions see changes made by earlier regions during the same dispatch. Anonymous guards run after initial entry and after all regions have seen a handled event. Each anonymous transition's changes are visible to subsequent guards.
 
 ## Diagram syntax
 
@@ -146,7 +161,7 @@ The general rule is **top to bottom, as written in the diagram**.
 
 **Processing an event:**
 
-1. Every root region gets the event, top to bottom. Later regions see the context changes of earlier ones.
+1. Every root region gets the event, top to bottom. Later regions see the context and flag changes of earlier ones.
 2. Within a region, the active state's children get the event first. The state itself only gets it if no child handled or deferred it.
 3. The transitions of that state for that event are tried top to bottom. The first one whose guard passes is taken.
 

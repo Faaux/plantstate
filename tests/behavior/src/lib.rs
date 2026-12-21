@@ -7,5 +7,6 @@
 
 pub mod callbacks;
 pub mod exit_on_drop;
+pub mod flags;
 pub mod generated_names;
 pub mod user_names;

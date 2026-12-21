@@ -1,3 +1,13 @@
+{{#*inline "set_flags"}}
+{{#each own_flags}}
+flags[{{this}}] += 1;
+{{/each}}
+{{/inline}}
+{{#*inline "clear_flags"}}
+{{#each own_flags}}
+flags[{{this}}] -= 1;
+{{/each}}
+{{/inline}}
 {{#each regions}}
 #[allow(clippy::enum_variant_names, reason = "the variants are the states of the diagram")]
 enum {{region_type}} {
@@ -14,13 +24,28 @@ pub struct {{states_type}} {
 }
 
 impl {{states_type}} {
+    {{#if @root.all_flags}}
+    /// Start each dispatch or drop from the active states, even after a callback panicked.
+    pub(in {{diagram_path}}) fn collect_flags(&self, flags: &mut [usize; {{@root.flag_count}}]) {
+        {{> set_flags}}
+        {{#each regions}}
+        match &self.{{field}} {
+            {{#each states}}
+            {{../region_type}}::{{this}}(state) => state.collect_flags(flags),
+            {{/each}}
+        }
+        {{/each}}
+    }
+
+    {{/if}}
     /// Outer to inner, regions top to bottom.
     pub fn enter({{> parameters}}) -> Self {
         ::plantstate::trace::enter("{{name}}");
+        {{> set_flags}}
         {{> behaviors entry}}
         Self {
             {{#each regions}}
-            {{field}}: {{region_type}}::{{initial}}(states::{{initial}}::enter(context, event, queue)),
+            {{field}}: {{region_type}}::{{initial}}(states::{{initial}}::enter(context, event, queue, flags)),
             {{/each}}
         }
     }
@@ -28,17 +53,18 @@ impl {{states_type}} {
     /// Exact reverse of `enter`.
     pub fn exit(&mut self, {{> parameters}}) {
         {{#each exit_order}}
-        self.{{this}}.exit(context, event, queue);
+        self.{{this}}.exit(context, event, queue, flags);
         {{/each}}
         ::plantstate::trace::exit("{{name}}");
         {{> behaviors exit}}
+        {{> clear_flags}}
     }
 
     /// Every region gets the event, top to bottom.
     pub fn dispatch(&mut self, {{> parameters}}) -> ::plantstate::Reaction {
         ::plantstate::Reaction::UNHANDLED
             {{#each regions}}
-            .merge(self.{{field}}.dispatch(context, event, queue))
+            .merge(self.{{field}}.dispatch(context, event, queue, flags))
             {{/each}}
     }
     {{#each flags}}
@@ -51,8 +77,15 @@ impl {{states_type}} {
 
 {{#each simple_states}}
 impl states::{{name}} {
+    {{#if @root.all_flags}}
+    fn collect_flags(&self, flags: &mut [usize; {{@root.flag_count}}]) {
+        {{> set_flags}}
+    }
+
+    {{/if}}
     fn enter({{> parameters}}) -> Self {
         ::plantstate::trace::enter("{{name}}");
+        {{> set_flags}}
         {{> behaviors entry}}
         Self
     }
@@ -60,6 +93,7 @@ impl states::{{name}} {
     fn exit(&mut self, {{> parameters}}) {
         ::plantstate::trace::exit("{{name}}");
         {{> behaviors exit}}
+        {{> clear_flags}}
     }
 }
 
@@ -70,7 +104,7 @@ impl states::{{name}} {
 {{#*inline "children"}}
 match self {
     {{#each composite_names}}
-    Self::{{this}}(state) => state.dispatch(context, event, queue),
+    Self::{{this}}(state) => state.dispatch(context, event, queue, flags),
     {{/each}}
     _ => ::plantstate::Reaction::UNHANDLED,
 }
@@ -79,7 +113,7 @@ match self {
 match (&*self, event) {
     {{#each dispatch_entries}}
     (Self::{{state}}(_), diagram::{{@root.api.event}}::{{event}}{{#if payload}}(payload){{/if}}) => {
-        self.{{method}}(context, event, {{#if payload}}payload, {{/if}}queue)
+        self.{{method}}(context, event, {{#if payload}}payload, {{/if}}queue, flags)
     }
     {{/each}}
     _ => ::plantstate::Reaction::UNHANDLED,
@@ -114,7 +148,7 @@ impl {{region_type}} {
     fn exit(&mut self, {{> parameters}}) {
         match self {
             {{#each states}}
-            Self::{{this}}(state) => state.exit(context, event, queue),
+            Self::{{this}}(state) => state.exit(context, event, queue, flags),
             {{/each}}
         }
     }
@@ -161,6 +195,7 @@ impl {{region_type}} {
         payload: &diagram::{{@root.payloads}}::{{payload}},
         {{/if}}
         queue: &mut diagram::{{@root.api.queue}},
+        flags: &mut [usize; {{@root.flag_count}}],
     ) -> ::plantstate::Reaction {
         {{#each transitions}}
         {{#if condition}}

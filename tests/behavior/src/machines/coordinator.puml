@@ -1,0 +1,35 @@
+@startuml Coordinator
+    [*] -> Control
+    state Control {
+        [*] -> Idle
+        Idle : flag Idle
+        Idle : flag Offline
+        Idle : entry record
+        Idle : exit record
+        Idle -> Session : StartSession / transition
+        Session : flag SessionActive
+        Session : entry record [in_session]
+        Session : exit record [in_session]
+        state Session {
+            [*] -> Ready
+            Ready : flag Ready
+            Ready -> Busy : Work / transition
+            Busy : flag Busy
+            Busy : exit record
+        }
+        Session -> Idle : EndSession / transition
+    }
+    --
+    [*] -> DeviceExecution
+    state DeviceExecution {
+        [*] -> Paused
+        Paused : flag Paused
+        Paused : flag Offline
+        Paused : entry record
+        Paused : exit record
+        Paused -> Paused : -StartSession / transition [started]
+        Paused -> Enabled : / transition [session_active]
+        Enabled : flag Enabled
+        Enabled -> Paused : [!session_active]
+    }
+@enduml

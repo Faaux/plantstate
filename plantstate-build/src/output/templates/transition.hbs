@@ -1,12 +1,12 @@
 ::plantstate::trace::transition({{string_literal diagram_line}});
 {{#unless internal}}
-self.exit(context, event, queue);
+self.exit(context, event, queue, flags);
 {{/unless}}
 {{#each actions}}
-callback::action({{this}}, context, {{../argument}}, queue);
+callback::action({{this}}, context, {{../argument}}, queue, flags);
 {{/each}}
 {{#unless internal}}
-*self = Self::{{target}}(states::{{target}}::enter(context, event, queue));
+*self = Self::{{target}}(states::{{target}}::enter(context, event, queue, flags));
 {{/unless}}
 {{#if condition}}
 return ::plantstate::Reaction::{{reaction}};

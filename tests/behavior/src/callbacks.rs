@@ -16,8 +16,8 @@ fn generic<E>(_: &Callbacks, _: &E) -> bool {
     true
 }
 
-fn idle(c: &Callbacks, _: Machine<'_, Callbacks>) -> bool {
-    c.0.is_empty()
+fn idle(_: &Callbacks, machine: Machine<'_, Callbacks>) -> bool {
+    machine.is_flag_set::<callbacks::Idle>()
 }
 
 fn allowed(_: &Callbacks, run: &Run, mut machine: Machine<'_, Callbacks>) -> bool {
@@ -34,16 +34,18 @@ fn second<E>(c: &mut Callbacks, _: &E) {
 }
 
 fn third(c: &mut Callbacks, mut machine: Machine<'_, Callbacks>) {
+    assert!(!machine.is_flag_set::<callbacks::Idle>());
     machine.post(Posted("action"));
     c.0.push("machine");
 }
 
-fn fourth(c: &mut Callbacks, run: &Run, _: Machine<'_, Callbacks>) {
-    assert!(run.0);
+fn fourth(c: &mut Callbacks, run: &Run, machine: Machine<'_, Callbacks>) {
+    assert!(run.0 && !machine.is_flag_set::<callbacks::Idle>());
     c.0.push("both");
 }
 
-fn delivered(c: &mut Callbacks, posted: &Posted, _: Machine<'_, Callbacks>) {
+fn delivered(c: &mut Callbacks, posted: &Posted, machine: Machine<'_, Callbacks>) {
+    assert!(machine.is_flag_set::<callbacks::Idle>());
     c.0.push(posted.0);
 }
 
