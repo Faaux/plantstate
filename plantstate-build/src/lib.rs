@@ -24,15 +24,17 @@
 //!
 //! # Phases
 //!
-//! Every diagram goes through four phases:
+//! Every diagram goes through five phases:
 //!
 //! 1. **Parse** the file into a syntax tree, see [`plantstate_puml`].
 //! 2. **Transform** the syntax tree into a `model` of what the diagram means.
 //! 3. **Validate** the model.
-//! 4. **Output** the code for the model.
+//! 4. **Resolve names** and paths for the generated Rust.
+//! 5. **Output** the code from the resolved diagram.
 
 mod error;
 mod model;
+mod names;
 mod output;
 mod transform;
 mod validate;
@@ -93,7 +95,8 @@ fn generate_diagram(path: &Path, names: &mut HashSet<String>) -> Result<(), Gene
     if !names.insert(diagram.name.into()) {
         return Err(GenerationError::DuplicateDiagram(diagram.name.into()));
     }
-    output::write(diagram.name, &output::render(&diagram))?;
+    let resolved = names::resolve(&diagram)?;
+    output::write(diagram.name, &output::render(&resolved))?;
 
     Ok(())
 }

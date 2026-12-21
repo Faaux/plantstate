@@ -1,0 +1,89 @@
+pub use self::{{api_module}}::{ {{api.event}}, {{api.machine}}, {{api.queue}} };
+
+mod {{api_module}} {
+    use super::super as user;
+    use super::{{root.states_type}};
+    {{#if all_events}}
+    use super::{{payloads}} as payloads;
+    {{/if}}
+
+    /// Adds `process_event` to `StateMachine<{{name}}>`.
+    pub trait {{api.machine}} {
+        fn process_event(&mut self, event: impl ::core::convert::Into<{{api.event}}>) -> ::plantstate::Outcome;
+    }
+
+    impl {{api.machine}} for ::plantstate::StateMachine<user::{{name}}> {
+        /// Continues in `{{root.states_type}}::dispatch`.
+        fn process_event(&mut self, event: impl ::core::convert::Into<{{api.event}}>) -> ::plantstate::Outcome {
+            let event = ::core::convert::Into::into(event);
+            self.run(event)
+        }
+    }
+
+    impl ::plantstate::Context for user::{{name}} {
+        type States = {{root.states_type}};
+        type Event = {{api.event}};
+
+        const NO_EVENT: {{api.event}} = {{api.event}}::NoEvent;
+
+        const NAME: &'static str = "{{name}}";
+
+        fn event_name(event: &{{api.event}}) -> &'static str {
+            match event {
+                {{api.event}}::NoEvent => "NoEvent",
+                {{#each all_events}}
+                {{@root.api.event}}::{{name}}(_) => "{{name}}",
+                {{/each}}
+            }
+        }
+
+        fn enter(&mut self, event: &{{api.event}}, queue: &mut {{api.queue}}) -> {{root.states_type}} {
+            {{root.states_type}}::enter(self, event, queue)
+        }
+
+        fn dispatch(
+            &mut self,
+            states: &mut {{root.states_type}},
+            event: &{{api.event}},
+            queue: &mut {{api.queue}},
+        ) -> ::plantstate::Reaction {
+            states.dispatch(self, event, queue)
+        }
+
+        fn exit(&mut self, states: &mut {{root.states_type}}, event: &{{api.event}}, queue: &mut {{api.queue}}) {
+            states.exit(self, event, queue);
+        }
+
+        fn unhandled(&mut self, event: &{{api.event}}, queue: &mut {{api.queue}}) {
+            ::plantstate::Hooks::on_unhandled(self, event, queue);
+        }
+    }
+
+    #[allow(clippy::enum_variant_names, reason = "the variants are the events of the diagram")]
+    pub enum {{api.event}} {
+        /// Initial entry, anonymous transitions and the exit on drop.
+        NoEvent,
+        {{#each all_events}}
+        {{name}}(payloads::{{alias}}),
+        {{/each}}
+    }
+
+    pub type {{api.queue}} = ::plantstate::Queue<{{api.event}}>;
+
+    {{#each all_events}}
+    impl ::core::convert::From<payloads::{{alias}}> for {{@root.api.event}} {
+        fn from(event: payloads::{{alias}}) -> Self {
+            Self::{{name}}(event)
+        }
+    }
+
+    {{/each}}
+    {{#each all_flags}}
+    impl ::plantstate::Flag<user::{{@root.name}}> for super::{{name}} {
+        fn is_set(states: &{{@root.root.states_type}}) -> bool {
+            states.{{method}}()
+        }
+    }
+
+    {{/each}}
+}

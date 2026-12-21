@@ -1,0 +1,24 @@
+pub use self::{{internal}}::{{states_type}};
+
+mod {{internal}} {
+    use {{diagram_path}} as diagram;
+    use {{user_path}} as user;
+
+    mod states {
+        {{#each composites}}
+        pub(super) use super::super::{{module}}::{{states_type}} as {{name}};
+        {{/each}}
+        {{#each simple_states}}
+        pub(super) struct {{name}};
+        {{/each}}
+    }
+
+    {{> machine}}
+}
+
+{{#each composites}}
+pub mod {{module}} {
+    {{> module}}
+}
+
+{{/each}}

@@ -1,0 +1,18 @@
+@startuml GeneratedNames
+    [*] -> Active
+    state Active {
+        [*] -> Ready
+        Ready -> ReadyOnFirst : FirstOnGo
+        ReadyOnFirst -> Is : Go
+        Is -> Done : Go
+        Done : flag OnGo
+        Done : flag Final
+    }
+
+    Active -> HttpReady : Next
+    HttpReady -> HTTPReady : Next
+    HTTPReady -> Active : Next
+
+    HttpReady : flag First
+    HTTPReady : flag Second
+@enduml

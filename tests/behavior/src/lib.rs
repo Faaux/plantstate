@@ -6,3 +6,5 @@
 )]
 
 pub mod exit_on_drop;
+pub mod generated_names;
+pub mod user_names;
