@@ -86,44 +86,10 @@ mod tests {
     use super::*;
     use crate::transform::transform;
 
-    const TEST: &str = r#"
-    @startuml Player
-    skinparam linetype polyline
-    state Player{
-        [*]-> Empty
-        Stopped     -> Playing   : play
-        Stopped     -> Open      : open_close    / open_drawer
-        Stopped     -> Stopped   : stop
-
-        Open        -> Empty     : open_close    / close_drawer               [can_close_drawer]
-        Empty       --> Open     : open_close    / open_drawer
-        Empty       ---> Stopped : cd_detected   / store_cd_info              [good_disk_format && always_true]
-        Playing     --> Stopped  : stop          / stop_playback
-        Playing     -> Paused    : pause
-        Playing     --> Open     : open_close    / stop_playback, open_drawer
-        Paused      -> Playing   : end_pause     / resume_playback
-        Paused      --> Stopped  : stop          / stop_playback
-        Paused      --> Open     : open_close    / stop_playback, open_drawer
-
-        Playing : flag CDLoaded
-        Playing : entry start_playback [always_true]
-        Paused  : entry pause_playback
-        Paused  : flag CDLoaded
-        Stopped : flag CDLoaded
-    }
-    @enduml
-    "#;
-
     /// Renders a diagram with the given content.
     fn render_body(body: &str) -> String {
         let source = format!("@startuml M\n{body}\n@enduml");
         render(&transform(&plantstate_puml::parse(&source).unwrap()))
-    }
-
-    #[test]
-    fn foo() {
-        let result = plantstate_puml::parse(TEST).unwrap();
-        println!("{}", render(&transform(&result)));
     }
 
     /// The doc comment of the function `name`.
