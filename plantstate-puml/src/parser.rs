@@ -16,15 +16,6 @@ use crate::diagram::{
 };
 use crate::parse_error::ParseError;
 
-/// All words which are not allowed as an identifier in any edition up to 2024.
-const RUST_KEYWORDS: [&str; 52] = [
-    "Self", "abstract", "as", "async", "await", "become", "box", "break", "const", "continue",
-    "crate", "do", "dyn", "else", "enum", "extern", "false", "final", "fn", "for", "gen", "if",
-    "impl", "in", "let", "loop", "macro", "match", "mod", "move", "mut", "override", "priv", "pub",
-    "ref", "return", "self", "static", "struct", "super", "trait", "true", "try", "type", "typeof",
-    "unsafe", "unsized", "use", "virtual", "where", "while", "yield",
-];
-
 /// The result of running a parser on a part of the source.
 type ParseResult<'src, T> = IResult<&'src str, T, SyntaxError<'src>>;
 
@@ -541,17 +532,34 @@ fn path(input: &str) -> ParseResult<'_, &str> {
     Ok((remaining, &input[..input.len() - remaining.len()]))
 }
 
+/// Whether `name` is a single, non-raw Rust identifier through edition 2024.
+pub fn is_valid_rust_identifier(name: &str) -> bool {
+    // syn also accepts `gen` for editions before 2024 and ignores surrounding trivia.
+    name != "gen"
+        && !name.starts_with("r#")
+        && syn::parse_str::<syn::Ident>(name).is_ok_and(|ident| ident == name)
+}
+
 /// Parses a Rust identifier. Raw identifiers like `r#loop` are not supported.
 ///
 /// Keywords do not allow for backtracking, as this would hide the reason for the error.
 fn identifier(input: &str) -> ParseResult<'_, &str> {
     let start = character::satisfy(|c| c == '_' || unicode_ident::is_xid_start(c));
-    let name = (start, bytes::take_while(is_identifier_character));
+    // Otherwise `state r#match` would be parsed as state `r` with a color.
+    let name = (
+        combinator::opt(bytes::tag("r#")),
+        start,
+        bytes::take_while(is_identifier_character),
+    );
     let (remaining, name) = combinator::recognize(name).parse(input)?;
-    if name == "_" || RUST_KEYWORDS.contains(&name) {
+    if !is_valid_rust_identifier(name) {
         return Err(NomErr::Failure(SyntaxError {
             remaining: input,
-            expected: vec!["a name which is not reserved by Rust"],
+            expected: vec![if name.starts_with("r#") {
+                "a name without the raw identifier prefix `r#`"
+            } else {
+                "a name which is not reserved by Rust"
+            }],
         }));
     }
     Ok((remaining, name))
@@ -958,8 +966,11 @@ mod tests {
         for name in ["a", "A1", "_a", "a_1", "Größe", "状態", "loops", "Final"] {
             assert_eq!(identifier(name).unwrap(), ("", name));
         }
-        for name in RUST_KEYWORDS.into_iter().chain(["_", "", "1", "1a", "-"]) {
+        for name in ["match", "gen", "Self", "async", "_", "", "1", "1a", "-"] {
             assert!(identifier(name).is_err(), "{name}");
+        }
+        for name in ["r#match", "r#valid", "name ", "a::b"] {
+            assert!(!is_valid_rust_identifier(name), "{name}");
         }
     }
 
@@ -1053,6 +1064,10 @@ mod tests {
             ("A : entry", "2:10: expected the name of an action"),
             ("A :", "2:4: expected a description"),
             ("state A {\nB -> C", "4:1: expected `}`"),
+            (
+                "state r#match",
+                "2:7: expected a name without the raw identifier prefix `r#`",
+            ),
             ("}", "2:1: expected `@enduml`"),
             (
                 "/' comment",
