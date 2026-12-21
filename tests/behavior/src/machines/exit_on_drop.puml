@@ -1,0 +1,14 @@
+@startuml ExitOnDrop
+    [*] -> Outer
+    state Outer {
+        [*] -> Inner
+        Inner : exit leave_inner
+        --
+        [*] -> Other
+        Other : exit leave_other
+    }
+    Outer : exit leave_outer
+    --
+    [*] -> Side
+    Side : exit leave_side
+@enduml

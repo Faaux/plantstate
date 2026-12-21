@@ -92,7 +92,7 @@ fn main() {
 - **Lookup:** guards and actions are free functions. The diagram names them, and events, by Rust path (`actions::skip`). Paths are resolved from the module that calls `include_machine!`.
 - **Sharing an action:** an action used with several event types has to be generic, e.g. `fn log<E>(_: &mut Player, _: &E, _: &mut PlayerQueue)`.
 - **`*` and anonymous transitions:** their guards and actions get `&PlayerEvent`, as there is no single event type.
-- **No event:** for the initial entry and anonymous transitions, the event is `PlayerEvent::NoEvent`.
+- **No event:** for the initial entry, anonymous transitions and the exit on drop, the event is `PlayerEvent::NoEvent`.
 
 Actions, entry and exit can post events with `queue.post(Stop)`. A posted event is processed after the current one is done, but before `process_event` returns. Posting is all the queue offers, so an action can never re-enter the state machine in the middle of a transition. This is also how one region influences another.
 
@@ -150,6 +150,8 @@ Exit is the exact reverse of entry, like dropping values in Rust.
 
 An event that two regions defer is stored once, and there is a single queue for the whole state machine.
 
+**Dropping the state machine** exits the active states, in the same order as a transition does. Events posted by these exit actions are dropped.
+
 ## Generated code
 
 `plantstate_build::generate` takes one or more folders and generates the code for every `.puml` file in them. It fails the build if a diagram cannot be parsed or is not valid, for example if a region has no initial state.
@@ -170,7 +172,8 @@ A composite state `Playing` gets its own module, `player::playing`, so two compo
 - One state machine per context type.
 - Composite states cannot be reused in other diagrams.
 - Two actions that keep posting to each other loop forever. The same goes for a cycle of anonymous transitions.
-- If an action panics, the old state stays active although its exit actions may already have run.
+- If an action panics, the old state stays active although its exit actions may already have run. Dropping the state machine runs them again.
+- If an exit action panics while the state machine is dropped during another panic, the process aborts.
 
 Not supported yet, the build fails with an error for each of these:
 
@@ -195,7 +198,7 @@ Everything is logged with the target `plantstate`, whichever module the state ma
 | `DEBUG` | Every transition taken, as its line in the diagram. Every event which is deferred, rejected by a guard or unhandled. |
 | `TRACE` | Entering and leaving each state |
 
-Every event passed to `process_event` gets a span with the names of the state machine and the event. Posted and retried events get a span within it, `posted` or `retry`, and the initial entry gets `start`. So `RUST_LOG='plantstate[{machine=Player}]=trace'` shows a single state machine.
+Every event passed to `process_event` gets a span with the names of the state machine and the event. Posted and retried events get a span within it, `posted` or `retry`. The initial entry gets `start` and the exit on drop `stop`. So `RUST_LOG='plantstate[{machine=Player}]=trace'` shows a single state machine.
 
 ## Crates
 
