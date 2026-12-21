@@ -61,12 +61,12 @@
 //! struct Stop;
 //!
 //! // Guard
-//! fn has_disc(player: &Player, _event: &Play) -> bool {
+//! fn has_disc(player: &Player) -> bool {
 //!     player.disc.is_some()
 //! }
 //!
 //! // Action
-//! fn start_motor(_player: &mut Player, _event: &Play, _queue: &mut PlayerQueue) {}
+//! fn start_motor(_player: &mut Player) {}
 //!
 //! fn main() {
 //!     let mut player = StateMachine::new(Player { disc: None });
@@ -87,7 +87,9 @@
 //!   generated `PlayerMachine` adds `process_event` to it. Dropping it exits the active states.
 //! - [`Outcome`] is what happened to the event passed to `process_event`.
 //! - [`Hooks`] has to be implemented for the context, but every function in it is optional.
-//! - [`Queue`] is how actions post events. They are processed before `process_event` returns.
+//! - [`Machine`] lets transition guards and actions post events.
+//!   After the context they can take the event, the machine, both in that order, or neither.
+//! - [`Queue`] lets entry and exit actions post events.
 //! - [`include_machine!`] includes the generated code.
 //!
 //! [`Context`], [`Reaction`] and [`Flag`] are for the generated code.
@@ -105,6 +107,10 @@ use std::{
     collections::VecDeque,
     ops::{Deref, DerefMut},
 };
+
+#[doc(hidden)]
+pub mod callback;
+pub use callback::Machine;
 
 /// The target of everything logged with the feature `tracing`, whichever module the state machine
 /// is in. `RUST_LOG=plantstate=debug` turns it on.

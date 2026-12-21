@@ -3,7 +3,7 @@
 self.exit(context, event, queue);
 {{/unless}}
 {{#each actions}}
-{{this}}(context, {{../argument}}, queue);
+callback::action({{this}}, context, {{../argument}}, queue);
 {{/each}}
 {{#unless internal}}
 *self = Self::{{target}}(states::{{target}}::enter(context, event, queue));

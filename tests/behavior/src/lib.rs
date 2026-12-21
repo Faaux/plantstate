@@ -5,6 +5,7 @@
     reason = "the module of a test, and the generated one in it, have the name of the diagram"
 )]
 
+pub mod callbacks;
 pub mod exit_on_drop;
 pub mod generated_names;
 pub mod user_names;

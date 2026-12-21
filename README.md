@@ -59,12 +59,12 @@ struct Play;
 struct Stop;
 
 // Guard
-fn has_disc(player: &Player, _event: &Play) -> bool {
+fn has_disc(player: &Player) -> bool {
     player.disc.is_some()
 }
 
 // Action
-fn start_motor(_player: &mut Player, _event: &Play, _queue: &mut PlayerQueue) {}
+fn start_motor(_player: &mut Player) {}
 
 fn main() {
     let mut player = StateMachine::new(Player { disc: None });
@@ -84,17 +84,40 @@ fn main() {
 |---|---|---|
 | Context | `struct Player` | Your data. Owned by the state machine. |
 | Event | Any Rust type | Passed by value, does not need `Clone`. |
-| Guard | `fn(&Player, &Play) -> bool` | Read-only. |
-| Action | `fn(&mut Player, &Play, &mut PlayerQueue)` | Gets the concrete event. |
+| Transition guard | `fn(&Player) -> bool` | Read-only context. Event and machine are optional. |
+| Transition action | `fn(&mut Player)` | Mutable context. Event and machine are optional. |
 | Entry, exit | `fn(&mut Player, &PlayerEvent, &mut PlayerQueue)` | Gets the event enum, because different events can lead here. |
 | Hooks | `impl Hooks for Player {}` | Required, but every function in it is optional. |
 
 - **Lookup:** guards and actions are free functions. The diagram names them, and events, by Rust path (`actions::skip`). Paths are resolved from the module that calls `include_machine!`, even inside composite states. Use `crate::` for the crate root and `::other_crate::` for an external crate.
-- **Sharing an action:** an action used with several event types has to be generic, e.g. `fn log<E>(_: &mut Player, _: &E, _: &mut PlayerQueue)`.
-- **`*` and anonymous transitions:** their guards and actions get `&PlayerEvent`, as there is no single event type.
+- **Sharing a transition callback:** omit the event or take it by reference generically, e.g. `fn log<E>(_: &mut Player, _: &E)`.
+- **`*` and anonymous transitions:** their guards and actions can take `&PlayerEvent`, as there is no single event type.
 - **No event:** for the initial entry, anonymous transitions and the exit on drop, the event is `PlayerEvent::NoEvent`.
 
-Actions, entry and exit can post events with `queue.post(Stop)`. A posted event is processed after the current one is done, but before `process_event` returns. Posting is all the queue offers, so an action can never re-enter the state machine in the middle of a transition. This is also how one region influences another.
+### Transition callbacks
+
+Always put the context first, then optionally the event by reference and the machine by value, in that order. For a `Play` transition, the four forms are:
+
+| Guard | Action |
+|---|---|
+| `fn(&Player) -> bool` | `fn(&mut Player)` |
+| `fn(&Player, &Play) -> bool` | `fn(&mut Player, &Play)` |
+| `fn(&Player, Machine<'_, Player>) -> bool` | `fn(&mut Player, Machine<'_, Player>)` |
+| `fn(&Player, &Play, Machine<'_, Player>) -> bool` | `fn(&mut Player, &Play, Machine<'_, Player>)` |
+
+`Machine` can post events, but cannot re-enter the state machine. A callback can use it without taking an event:
+
+```rust
+use plantstate::Machine;
+
+fn stop(_: &mut Player, mut machine: Machine<'_, Player>) {
+    machine.post(Stop);
+}
+```
+
+Posts are processed after the current event, before `process_event` returns. A guard's posts are queued even if the guard rejects. Existing actions taking `(&mut Player, &Play, &mut PlayerQueue)` still work.
+
+Entry and exit actions still take `(&mut Player, &PlayerEvent, &mut PlayerQueue)` and post with `queue.post(Stop)`. Their guards take `(&Player, &PlayerEvent)`.
 
 ## Diagram syntax
 
@@ -161,7 +184,7 @@ An event that two regions defer is stored once, and there is a single queue for 
 | Name | Purpose |
 |---|---|
 | `PlayerEvent` | Enum of all events in the diagram, plus `NoEvent` |
-| `PlayerQueue` | The queue passed to actions |
+| `PlayerQueue` | The queue passed to entry, exit and legacy transition actions |
 | `PlayerMachine` | Trait with `process_event`. Import it to call `process_event` from other modules. |
 | `player` | Module with the generated code and the flags |
 
@@ -181,7 +204,7 @@ Diagram names and generated identifiers must be valid Rust identifiers, not keyw
 
 - One state machine per context type.
 - Composite states cannot be reused in other diagrams.
-- Two actions that keep posting to each other loop forever. The same goes for a cycle of anonymous transitions.
+- Callbacks that keep posting to each other loop forever. The same goes for a cycle of anonymous transitions.
 - If an action panics, the old state stays active although its exit actions may already have run. Dropping the state machine runs them again.
 - If an exit action panics while the state machine is dropped during another panic, the process aborts.
 

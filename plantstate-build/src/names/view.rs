@@ -383,7 +383,12 @@ impl<'src> DispatchEntry<'src> {
         };
         self.transitions.push(Transition {
             diagram_line: transition.to_string(),
-            condition: condition(transition.guard.as_ref(), argument, depth),
+            condition: transition.guard.as_ref().map(|guard| {
+                format_guard(guard, &|path| {
+                    let path = resolve_function(path, depth);
+                    format!("callback::guard({path}, context, {argument}, queue)")
+                })
+            }),
             actions,
             argument,
             internal: transition.internal,
