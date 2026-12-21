@@ -135,7 +135,10 @@ mod tests {
             code.contains("(Self::A(_), diagram::MEvent::NoEvent) =>"),
             "{code}"
         );
-        assert!(code.contains("if user::g(context, event) {"), "{code}");
+        assert!(
+            code.contains("if callback::guard(user::g, context, event, queue) {"),
+            "{code}"
+        );
         let start = code.find("fn a_on_no_event(").unwrap();
         let end = start + code[start..].find("Reaction::REJECTED").unwrap();
         assert!(!code[start..end].contains("payload"), "{code}");
@@ -147,17 +150,13 @@ mod tests {
 
     #[test]
     fn renders_guards() {
+        let call = |path: &str| format!("callback::guard(user::{path}, context, payload, queue)");
+        let (a, b, c) = (call("a"), call("m::b"), call("c"));
         for (guard, expected) in [
-            ("a", "user::a(context, payload)"),
-            ("!a", "!user::a(context, payload)"),
-            (
-                "!(a && m::b) || c",
-                "!(user::a(context, payload) && user::m::b(context, payload)) || user::c(context, payload)",
-            ),
-            (
-                "(a || b) && c",
-                "(user::a(context, payload) || user::b(context, payload)) && user::c(context, payload)",
-            ),
+            ("a", a.clone()),
+            ("!a", format!("!{a}")),
+            ("!(a && m::b) || c", format!("!({a} && {b}) || {c}")),
+            ("(a || m::b) && c", format!("({a} || {b}) && {c}")),
         ] {
             let code = render_body(&format!("[*] -> A\nA -> A : E [{guard}]"));
             assert!(code.contains(&format!("if {expected} {{")), "{code}");

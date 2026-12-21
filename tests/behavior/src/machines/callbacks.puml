@@ -1,0 +1,5 @@
+@startuml Callbacks
+    [*] -> Idle
+    Idle -> Idle : Run / first, second, third, fourth [empty && generic && idle && allowed]
+    Idle -> Idle : -Posted / delivered
+@enduml
