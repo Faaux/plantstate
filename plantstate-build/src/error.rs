@@ -32,6 +32,15 @@ pub enum GenerationError {
     #[error("region {1} of `{0}` needs exactly one initial state, but has {2}")]
     InitialState(String, usize, usize),
 
+    #[error(
+        "region {region} of `{machine}` has states which cannot be reached from its initial state: {states}"
+    )]
+    UnreachableStates {
+        machine: String,
+        region: usize,
+        states: String,
+    },
+
     #[error("{0} not supported: `{1}`")]
     Unsupported(&'static str, String),
 }

@@ -35,6 +35,8 @@ fn validate_machine(machine: &Machine, outer_names: &HashSet<&str>) -> Result<()
             let name = machine.name.into();
             return Err(GenerationError::InitialState(name, index, count));
         }
+
+        validate_reachability(machine, index, region)?;
     }
     Ok(())
 }
@@ -53,6 +55,39 @@ fn validate_region(region: &Region, names: &HashSet<&str>) -> Result<(), Generat
         }
     }
     Ok(())
+}
+
+/// Guards are ignored, a transition counts even if its guard never holds.
+fn validate_reachability(
+    machine: &Machine,
+    index: usize,
+    region: &Region,
+) -> Result<(), GenerationError> {
+    let mut reachable = HashSet::new();
+    let mut pending = vec![INITIAL_OR_FINAL];
+    while let Some(source) = pending.pop() {
+        for transition in &region.transitions {
+            if transition.source == source && reachable.insert(transition.target) {
+                pending.push(transition.target);
+            }
+        }
+    }
+
+    let unreachable: Vec<String> = region
+        .states
+        .iter()
+        .filter(|state| !reachable.contains(state.name))
+        .map(|state| format!("`{}`", state.name))
+        .collect();
+    if unreachable.is_empty() {
+        return Ok(());
+    }
+
+    Err(GenerationError::UnreachableStates {
+        machine: machine.name.into(),
+        region: index,
+        states: unreachable.join(", "),
+    })
 }
 
 fn validate_initial_transition(transition: &Transition) -> Result<(), GenerationError> {
@@ -195,5 +230,32 @@ mod tests {
         // Siblings are fine.
         check("[*] -> A\nA -> B : E\nstate A {\n[*] -> Idle\n}\nstate B {\n[*] -> Idle\n}")
             .unwrap();
+    }
+
+    #[test]
+    fn rejects_unreachable_states() {
+        for (body, expected) in [
+            (
+                "[*] -> A\nA -> B : E\nb -> C : E",
+                "region 0 of `M` has states which cannot be reached from its initial state: `b`, `C`",
+            ),
+            (
+                "[*] -> A\nB -> C : E\nC -> B : E", // a cycle does not reach itself
+                "region 0 of `M` has states which cannot be reached from its initial state: `B`, `C`",
+            ),
+            (
+                "[*] -> A\nB -> A : E", // only the source of a transition
+                "region 0 of `M` has states which cannot be reached from its initial state: `B`",
+            ),
+            (
+                "[*] -> A\nstate A {\n[*] -> B\n--\n[*] -> C\nstate D\n}",
+                "region 1 of `A` has states which cannot be reached from its initial state: `D`",
+            ),
+        ] {
+            assert_eq!(check(body).unwrap_err().to_string(), expected, "{body}");
+        }
+
+        // The order of the transitions does not matter.
+        check("C -> A : E\nB -> C : E\nA -> B : E [g]\n[*] -> A").unwrap();
     }
 }
