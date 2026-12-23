@@ -16,6 +16,7 @@ pub mod {{module}} {
 {{!-- A private context must not leak through a public Diagram impl (E0446). --}}
 pub struct {{state.ty}}{{#if root_machine}}<C = super::{{context}}>{{/if}} {
     {{#if root_machine}}
+    // https://doc.rust-lang.org/nomicon/phantom-data.html#table-of-phantomdata-patterns
     _context: ::core::marker::PhantomData<fn() -> C>,
     {{/if}}
     {{#each regions}}
@@ -83,31 +84,35 @@ impl Region<Root> for {{ty}} {
     }
     {{/if}}
 
-    {{#if entries}}
+    {{#if dispatch.transitions}}
     /// ```text
-    {{#each entries}}
-    {{#each transitions}}
-    /// {{line}}
-    {{/each}}
-    {{#each unreachable}}
-    /// Never taken: {{this}}
-    {{/each}}
+    {{#each dispatch.transitions}}
+    /// {{#if unreachable}}Never taken: {{/if}}{{line}}
     {{/each}}
     /// ```
     {{/if}}
     fn dispatch_local(&mut self, event: &Event, frame: &mut Frame<'_>) -> Reaction {
-        {{#if entries}}
+        {{#if dispatch.transitions}}
         match (&*self, event) {
-            {{!-- Inside each Transition, `../` refers to its Entry (source and event pattern). --}}
-            {{#each entries}}
-            {{#each transitions}}
-            (Self::{{../source}}, Event::{{../event}}{{#if ../payload}}(payload){{/if}})
-                {{#if condition}}if {{condition}}{{/if}} => {
+            {{#each dispatch.transitions}}
+            {{#unless unreachable}}
+            {{#if pattern.event}}
+            (Self::{{pattern.source}}, Event::{{pattern.event}}{{#if pattern.payload}}(payload){{/if}})
+                {{#if condition}}if {{condition}}{{/if}} =>
+            {{else}}
+            (Self::{{pattern.source}}, _) if !::core::matches!(event, Event::NoEvent)
+                {{#if condition}}&& ({{condition}}){{/if}} =>
+            {{/if}}
+            {
                 {{> transition}}
             }
+            {{/unless}}
             {{/each}}
-            {{#if can_reject}}
+            {{#each dispatch.rejections}}
+            {{#if event}}
             (Self::{{source}}, Event::{{event}}{{#if payload}}(_){{/if}}) => Reaction::rejected(),
+            {{else}}
+            (Self::{{source}}, _) if !::core::matches!(event, Event::NoEvent) => Reaction::rejected(),
             {{/if}}
             {{/each}}
             _ => Reaction::unhandled(),

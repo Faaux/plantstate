@@ -1,5 +1,7 @@
 //! The V1 template view. Resolve identifiers and callback paths before rendering.
 
+use std::collections::HashSet;
+
 use plantstate_puml::Trigger;
 use serde::Serialize;
 
@@ -55,7 +57,7 @@ struct Region<'src> {
     variants: Vec<Variant<'src>>,
     initial: String,
     visit: bool,
-    entries: Vec<Entry<'src>>,
+    dispatch: Dispatch<'src>,
 }
 
 #[derive(Serialize)]
@@ -75,17 +77,22 @@ impl Variant<'_> {
 }
 
 #[derive(Serialize)]
-struct Entry<'src> {
-    source: String,
-    event: &'src str,
-    payload: bool,
-    transitions: Vec<Transition>,
-    can_reject: bool,
-    unreachable: Vec<String>,
+struct Dispatch<'src> {
+    transitions: Vec<Transition<'src>>,
+    rejections: Vec<Pattern<'src>>,
 }
 
 #[derive(Serialize)]
-struct Transition {
+struct Pattern<'src> {
+    source: String,
+    event: Option<&'src str>,
+    payload: bool,
+}
+
+#[derive(Serialize)]
+struct Transition<'src> {
+    pattern: Pattern<'src>,
+    unreachable: bool,
     line: String,
     condition: Option<String>,
     actions: Vec<String>,
@@ -188,7 +195,7 @@ impl<'src> Machine<'src> {
                 visit: variants
                     .iter()
                     .any(|v| v.composite.is_some() || v.leaf.is_some()),
-                entries: entries(diagram, region, &variants, depth),
+                dispatch: dispatch(diagram, region, &variants, depth),
                 variants,
             });
         }
@@ -238,70 +245,91 @@ impl State {
     }
 }
 
-/// Expand wildcards in place so named and wildcard guards retain diagram priority.
-fn entries<'src>(
+fn dispatch<'src>(
     diagram: &model::Diagram<'src>,
     region: &model::Region<'src>,
     variants: &[Variant<'src>],
     depth: usize,
-) -> Vec<Entry<'src>> {
-    let mut entries = Vec::<Entry>::new();
+) -> Dispatch<'src> {
+    let pattern = |source: &str, trigger| Pattern {
+        source: if variant(variants, source).composite.is_some() {
+            format!("{source}(_)")
+        } else {
+            source.into()
+        },
+        event: match trigger {
+            Trigger::Anonymous => Some(reserved::EVENT),
+            Trigger::Named(path) => Some(event_name(path)),
+            Trigger::Any => None,
+        },
+        payload: matches!(trigger, Trigger::Named(_)),
+    };
+    let mut covered = HashSet::new();
+    let mut guarded = Vec::new();
+    let mut transitions = Vec::new();
     for transition in region.state_transitions() {
-        let mut add = |event, argument| {
-            let source = transition.source;
-            let index = entries
+        let source = transition.source;
+        let trigger = transition.trigger;
+        let unreachable = covers(&covered, source, trigger, &diagram.events);
+        if !unreachable {
+            if transition.guard.is_none() {
+                covered.insert((source, trigger));
+            } else if !guarded.contains(&(source, trigger)) {
+                guarded.push((source, trigger));
+            }
+        }
+        let pattern = pattern(source, trigger);
+        let argument = if pattern.payload { "payload" } else { "event" };
+        transitions.push(Transition {
+            pattern,
+            unreachable,
+            line: transition.to_string(),
+            condition: transition
+                .guard
+                .as_ref()
+                .map(|guard| condition(guard, argument, depth)),
+            actions: if transition.defers() {
+                Vec::new()
+            } else {
+                actions(&transition.actions, depth)
+            },
+            argument,
+            internal: transition.internal,
+            deferred: transition.defers(),
+            target: variant(variants, transition.target).constructor(),
+        });
+    }
+
+    // Only reject after all guards have failed. One wildcard covers all named rejections.
+    let mut rejections = Vec::new();
+    for &(source, trigger) in &guarded {
+        if matches!(trigger, Trigger::Named(_)) && guarded.contains(&(source, Trigger::Any)) {
+            continue;
+        }
+        if !covers(&covered, source, trigger, &diagram.events) {
+            rejections.push(pattern(source, trigger));
+        }
+    }
+    Dispatch {
+        transitions,
+        rejections,
+    }
+}
+
+fn covers<'src>(
+    covered: &HashSet<(&'src str, Trigger<'src>)>,
+    source: &'src str,
+    trigger: Trigger<'src>,
+    events: &[&'src str],
+) -> bool {
+    covered.contains(&(source, trigger))
+        || match trigger {
+            Trigger::Anonymous => false,
+            Trigger::Named(_) => covered.contains(&(source, Trigger::Any)),
+            Trigger::Any => events
                 .iter()
-                .position(|item| item.source == source && item.event == event)
-                .unwrap_or_else(|| {
-                    entries.push(Entry {
-                        source: source.into(),
-                        event,
-                        payload: event != reserved::EVENT,
-                        transitions: Vec::new(),
-                        can_reject: true,
-                        unreachable: Vec::new(),
-                    });
-                    entries.len() - 1
-                });
-            let entry = &mut entries[index];
-            if !entry.can_reject {
-                entry.unreachable.push(transition.to_string());
-                return;
-            }
-            entry.can_reject = transition.guard.is_some();
-            entry.transitions.push(Transition {
-                line: transition.to_string(),
-                condition: transition
-                    .guard
-                    .as_ref()
-                    .map(|guard| condition(guard, argument, depth)),
-                actions: if transition.defers() {
-                    Vec::new()
-                } else {
-                    actions(&transition.actions, depth)
-                },
-                argument,
-                internal: transition.internal,
-                deferred: transition.defers(),
-                target: variant(variants, transition.target).constructor(),
-            });
-        };
-        match transition.trigger {
-            Trigger::Anonymous => add(reserved::EVENT, "event"),
-            Trigger::Named(path) => add(event_name(path), "payload"),
-            Trigger::Any => {
-                for path in &diagram.events {
-                    add(event_name(path), "event");
-                }
-            }
+                .all(|path| covered.contains(&(source, Trigger::Named(path)))),
         }
-    }
-    for entry in &mut entries {
-        if variant(variants, &entry.source).composite.is_some() {
-            entry.source.push_str("(_)");
-        }
-    }
-    entries
 }
 
 fn condition(guard: &plantstate_puml::Guard, argument: &str, depth: usize) -> String {

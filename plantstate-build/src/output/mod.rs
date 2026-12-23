@@ -134,9 +134,41 @@ mod tests {
         ]
         .map(|line| code.find(line).unwrap());
         assert!(positions.is_sorted(), "{positions:?}");
-        assert!(code.contains("(Self::A, Event::F(payload))"));
+        assert_eq!(code.matches("/// A -> C : *").count(), 1);
+        assert_eq!(code.matches("(Self::A, _)").count(), 1);
+        assert!(!code.contains("(Self::A, Event::F(payload))"));
         assert!(!code.contains("(Self::B, Event::E(payload))"));
         assert!(!code.contains("self.transition(Self::D,"));
+    }
+
+    #[test]
+    fn guarded_wildcard_shares_one_fallback_with_named_guards() {
+        let code = render_body(
+            "[*] -> A\nA -> B : Stop\nA -> A : -* / refuse [g || h]\n\
+             A -> B : Go [ready]\nB -> A : Reset",
+        );
+        assert_eq!(code.matches("/// A -> A : -* / refuse").count(), 1);
+        assert_eq!(
+            code.matches("action(super::refuse, event, frame)").count(),
+            1
+        );
+        assert_eq!(code.matches("Reaction::rejected()").count(), 1);
+        let positions = [
+            "(Self::A, Event::Stop(payload))",
+            "&& (guard(super::g, event, frame) || guard(super::h, event, frame))",
+            "(Self::A, Event::Go(payload))",
+            "(Self::A, _) if !::core::matches!(event, Event::NoEvent) => Reaction::rejected()",
+        ]
+        .map(|line| code.find(line).unwrap());
+        assert!(positions.is_sorted(), "{code}");
+    }
+
+    #[test]
+    fn wildcard_is_unreachable_when_all_named_events_are_covered() {
+        let code = render_body("[*] -> A\nA -> B : E\nA -> B : F\nA -> C : * [g]");
+        assert_eq!(code.matches("/// Never taken: A -> C : * [g]").count(), 1);
+        assert!(!code.contains("guard(super::g"));
+        assert!(!code.contains("Reaction::rejected()"));
     }
 
     #[test]
@@ -169,9 +201,11 @@ mod tests {
             "{code}"
         );
         let start = code.find("(Self::A, Event::NoEvent)").unwrap();
-        let end = start + code[start..].find("Reaction::rejected()").unwrap();
+        let end = code
+            .find("(Self::A, _) if !::core::matches!(event, Event::NoEvent)")
+            .unwrap();
         assert!(!code[start..end].contains("payload"), "{code}");
-        assert!(!code[start..end].contains("A -> A : *"), "{code}");
+        assert!(code.contains("(Self::A, Event::NoEvent) => Reaction::rejected()"));
     }
 
     #[test]
