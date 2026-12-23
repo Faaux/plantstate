@@ -32,13 +32,13 @@ pub enum Statement<'src> {
     Description(Description<'src>),
 }
 
-/// A transition between two vertices.
+/// A transition from a source endpoint to a target endpoint.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Transition<'src> {
-    /// Where the transition starts. [`Endpoint::InitialOrFinal`] marks `target` as an initial state.
+    /// Where the transition starts. `[*]` is the initial pseudostate.
     pub source: Endpoint<'src>,
-    /// Where the transition ends. [`Endpoint::InitialOrFinal`] marks `source` as a terminal state.
+    /// Where the transition ends. `[*]` is the final pseudostate.
     pub target: Endpoint<'src>,
     /// Whether the transition leaves its source state.
     pub kind: TransitionKind,
@@ -75,7 +75,7 @@ pub enum Trigger<'src> {
     Anonymous,
     /// `*`, which matches every event.
     Any,
-    /// The path of an event, e.g. `module::Event`.
+    /// An event path, e.g. `module::Event`.
     Named(&'src str),
 }
 
@@ -98,7 +98,7 @@ pub enum Guard<'src> {
 pub struct State<'src> {
     /// The name by which other statements refer to the state.
     pub name: &'src str,
-    /// The quoted text in `state "label" as name`.
+    /// The quoted state label in `state "label" as name`.
     pub label: Option<&'src str>,
     /// The text within `<<` and `>>`.
     pub stereotype: Option<&'src str>,
@@ -116,7 +116,7 @@ pub struct Flag<'src> {
     pub name: &'src str,
 }
 
-/// Actions to run whenever a state is entered or exited.
+/// An entry or exit behavior: an action list and an optional guard.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Behavior<'src> {

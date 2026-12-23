@@ -23,21 +23,28 @@
 //! | Syntax                                         | Meaning                                    |
 //! |------------------------------------------------|--------------------------------------------|
 //! | `@startuml Name`                               | Start of the diagram; the name is required |
-//! | `[*] -> State`                                 | Initial state                              |
-//! | `State -> [*]`                                 | Terminal state                             |
-//! | `A -> B : event / action1, action2 [guard]`    | Transition; each part is optional          |
+//! | `[*] -> State`                                 | Transition from the initial pseudostate    |
+//! | `State -> [*]`                                 | Transition to the final pseudostate        |
+//! | `A -> B : event / action1, action2 [guard]`    | Transition with a transition label         |
 //! | `A -> B`                                       | Anonymous transition                       |
 //! | `A -> B : *`                                   | Transition on any event                    |
 //! | `A -> A : -event / action`                     | Internal transition                        |
 //! | `A : flag name`                                | Flag                                       |
-//! | `A : entry action1, action2 [guard]`           | Entry actions; `exit` works the same way   |
+//! | `A : entry action1, action2 [guard]`           | Entry behavior; `exit` works the same way  |
 //! | `A : any other text`                           | Description                                |
 //! | `state A { ... }`                              | Composite state                            |
-//! | `state "Some label" as A <<stereotype>>`       | State with a label and a stereotype        |
+//! | `state "Some label" as A <<stereotype>>`       | State label and stereotype                 |
 //! | `--` or <code>\|\|</code> on a line of its own | Separator between orthogonal regions       |
 //!
-//! All names are Rust identifiers, so keywords are not allowed. Events, actions and guards can be
-//! paths like `module::name`, nested states are written as `Outer.Inner`.
+//! Names use Rust identifiers, so keywords are not allowed. Events, actions and guards can use
+//! Rust paths like `module::name`.
+//!
+//! To nest `Inner` inside `Outer`, declare `state Inner` inside the body of `state Outer`.
+//! The parser preserves a qualified state name like `Outer.Inner` without resolving it.
+//! `plantstate-build` rejects such dotted references rather than translating them to Rust.
+//!
+//! A transition label can include a trigger, an action list after `/`, and a guard in brackets.
+//! Each part is optional. The trigger is an event path, `*` for any event, or anonymous if omitted.
 //!
 //! Guards are built from names, `!`, `&&`, `||` and parentheses, in decreasing order of precedence.
 //! Deferring an event is not special syntax: it is an action called `defer`.
