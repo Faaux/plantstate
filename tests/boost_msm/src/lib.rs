@@ -20,7 +20,7 @@
 //! | `Entries`, `Backmp11EntryExit` (partly), `SetStates` | no transitions across the border of a composite state |
 //! | `TestDeferAndMessageQueue3` | deferred events always come before posted ones |
 //! | `Backmp11ManyDeferTransitions` (partly), `Backmp11Deferred` (partly) | other rules for deferred events |
-//! | `EventQueue` | only actions can post events |
+//! | `EventQueue` | no direct access to the event queue |
 //! | `Throwing` | no hook for panics |
 //! | `TestConstructor` | no data in states |
 //! | `Serialize`, `SerializeSimpleEuml`, `Backmp11Serialization` | no serialization |

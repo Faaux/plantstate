@@ -15,4 +15,20 @@
 
     HttpReady : flag First
     HTTPReady : flag Second
+
+    --
+    [*] -> Regions
+    state Regions {
+        [*] -> event
+        event : flag Event
+        event -> frame : Go
+        frame : flag Frame
+    }
+
+    --
+    [*] -> Flags
+    state Flags {
+        [*] -> Root
+        Root : flag Root
+    }
 @enduml

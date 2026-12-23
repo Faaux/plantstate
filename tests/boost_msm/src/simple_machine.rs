@@ -2,11 +2,11 @@
 
 use std::cell::Cell;
 
-use plantstate::{Outcome, StateMachine};
+use plantstate::Outcome;
 
 use crate::player::*;
 use crate::support::*;
-use simple_machine::{InEmpty, InOpen, InPaused, InPlaying, InStopped};
+use simple_machine::flags::{InEmpty, InOpen, InPaused, InPlaying, InStopped};
 
 plantstate::include_machine!(SimpleMachine);
 
@@ -18,7 +18,7 @@ struct SimpleMachine {
     can_close_drawer: Cell<u32>,
 }
 
-fail_on_unhandled!(SimpleMachine);
+fail_on_unhandled!(SimpleMachine, simple_machine);
 count_states!(SimpleMachine: empty, open, stopped, playing, paused);
 empty_actions!(
     open_drawer,
@@ -29,7 +29,7 @@ empty_actions!(
     stop_and_open
 );
 
-fn start_playback(player: &mut SimpleMachine, _: &Play, _: &mut SimpleMachineQueue) {
+fn start_playback(player: &mut SimpleMachine, _: &Play) {
     player.start_playback += 1;
 }
 
@@ -40,7 +40,7 @@ fn can_close_drawer(player: &SimpleMachine, _: &OpenClose) -> bool {
 
 #[test]
 fn simple_machine_test() {
-    let mut p = StateMachine::new(SimpleMachine::default());
+    let mut p = simple_machine::Machine::new(SimpleMachine::default());
     assert_eq!(p.entered.empty, 1);
 
     p.process_event(OpenClose);

@@ -1,9 +1,9 @@
 //! TestDeferIn2Regions.cpp
 
-use plantstate::{Hooks, StateMachine};
+use plantstate::Hooks;
 
 use crate::support::*;
-use defer_in_two_regions::{InState12, InState13, InState21};
+use defer_in_two_regions::flags::{InState12, InState13, InState21};
 
 plantstate::include_machine!(DeferInTwoRegions);
 
@@ -19,10 +19,14 @@ struct DeferInTwoRegions {
     unhandled_event_d: u32,
 }
 
-impl Hooks for DeferInTwoRegions {
-    fn on_unhandled(&mut self, event: &DeferInTwoRegionsEvent, _: &mut DeferInTwoRegionsQueue) {
+impl Hooks<defer_in_two_regions::Root> for DeferInTwoRegions {
+    fn on_unhandled(
+        &mut self,
+        event: &defer_in_two_regions::Event,
+        _: &mut defer_in_two_regions::CallbackContext<'_>,
+    ) {
         match event {
-            DeferInTwoRegionsEvent::EventD(_) => self.unhandled_event_d += 1,
+            defer_in_two_regions::Event::EventD(_) => self.unhandled_event_d += 1,
             _ => panic!("unhandled event"),
         }
     }
@@ -32,7 +36,7 @@ count_states!(DeferInTwoRegions: state11, state12, state13, state21, state22);
 
 #[test]
 fn test_defer_in_2_regions() {
-    let mut p = StateMachine::new(DeferInTwoRegions::default());
+    let mut p = defer_in_two_regions::Machine::new(DeferInTwoRegions::default());
 
     p.process_event(Event1);
     assert!(p.is_flag_set::<InState12>());

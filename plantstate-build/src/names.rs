@@ -1,33 +1,27 @@
-//! Phase 4: resolve names and paths before rendering any Rust.
+//! Validate Rust namespaces and resolve names and paths before rendering.
 
+mod reserved;
 mod view;
 
 use std::collections::{HashMap, hash_map::Entry};
 
-use serde::Serialize;
-
 use crate::GenerationError;
 use crate::model::{self, event_name};
 
-pub use view::Diagram;
+pub use view::{Diagram, Machine};
 
 /// Check only names in the same public Rust namespace. Everything private can
 /// be allocated around these names without changing what callers have to write.
-pub fn resolve<'src>(diagram: &model::Diagram<'src>) -> Result<Diagram<'src>, GenerationError> {
-    let mut module = Scope::default();
+pub fn validate(diagram: &model::Diagram) -> Result<MachineNames, GenerationError> {
+    let mut flags = Scope::default();
     for flag in &diagram.flags {
-        module.require(flag, format!("flag `{flag}`"))?;
+        flags.require(flag, format!("flag `{flag}`"))?;
     }
-    let api = Api::new(diagram.name);
     let mut caller = Scope::default();
     caller.require(diagram.name, "context type")?;
     let root = caller.module(diagram.name)?;
-    for export in [&api.event, &api.queue, &api.machine] {
-        module.require(export, "generated API")?;
-        caller.require(export, "generated API")?;
-    }
     let mut variants = Scope::default();
-    variants.require("NoEvent", "the built-in event")?;
+    variants.require(reserved::EVENT, "the built-in event")?;
     for path in &diagram.events {
         variants.require(event_name(path), format!("event `{path}`"))?;
         let path = path.strip_prefix("self::").unwrap_or(path);
@@ -35,7 +29,59 @@ pub fn resolve<'src>(diagram: &model::Diagram<'src>) -> Result<Diagram<'src>, Ge
             caller.require(path, "event type")?;
         }
     }
-    Diagram::new(diagram, api, root, module)
+    MachineNames::validate(&diagram.root, root, true)
+}
+
+/// Keep the checked scopes so rendering never has to recheck or guess a name.
+pub struct MachineNames {
+    module: String,
+    ty: String,
+    scope: Scope,
+    children: HashMap<String, MachineNames>,
+    markers: HashMap<String, String>,
+}
+
+impl MachineNames {
+    fn validate(
+        machine: &model::Machine,
+        module: String,
+        root: bool,
+    ) -> Result<Self, GenerationError> {
+        let mut scope = Scope::default();
+        scope.reserve_all(reserved::TYPES);
+        let ty = if root {
+            scope.reserve_all(reserved::ROOT);
+            "Root".into()
+        } else {
+            scope.allocate_type(machine.name.into())
+        };
+
+        // Validate sibling modules independently of private helper allocation.
+        let mut modules = Scope::default();
+        let mut children = HashMap::new();
+        for state in machine.regions.iter().flat_map(|r| &r.states) {
+            if let Some(child) = &state.machine {
+                let module = scope.allocate(modules.module(child.name)?);
+                children.insert(child.name.into(), Self::validate(child, module, false)?);
+            }
+        }
+        scope.reserve_all(reserved::VALUES);
+        let mut markers = HashMap::new();
+        for state in machine.regions.iter().flat_map(|r| &r.states) {
+            if state.machine.is_none()
+                && !(state.flags.is_empty() && state.entry.is_empty() && state.exit.is_empty())
+            {
+                markers.insert(state.name.into(), scope.allocate_type(state.name.into()));
+            }
+        }
+        Ok(Self {
+            module,
+            ty,
+            scope,
+            children,
+            markers,
+        })
+    }
 }
 
 /// One Rust namespace. Only public names need an origin for collision diagnostics.
@@ -45,6 +91,12 @@ struct Scope {
 }
 
 impl Scope {
+    fn reserve_all(&mut self, names: &[&str]) {
+        for name in names {
+            self.reserve(name);
+        }
+    }
+
     fn module(&mut self, source: &str) -> Result<String, GenerationError> {
         let name = snake_case(source);
         self.require(&name, format!("module for `{source}`"))?;
@@ -99,35 +151,6 @@ impl Scope {
     }
 }
 
-#[derive(Serialize)]
-struct Api {
-    event: String,
-    queue: String,
-    machine: String,
-}
-
-impl Api {
-    fn new(name: &str) -> Self {
-        Self {
-            event: format!("{name}Event"),
-            queue: format!("{name}Queue"),
-            machine: format!("{name}Machine"),
-        }
-    }
-}
-
-fn flag_method(name: &str) -> String {
-    format!("is_{}", snake_case(name))
-}
-
-fn dispatch_method(state: &str, event: &str) -> String {
-    format!("{}_on_{}", snake_case(state), snake_case(event))
-}
-
-fn region_field(index: usize) -> String {
-    format!("region_{index}")
-}
-
 /// Converts a name to snake case, keeping acronyms together: `CDLoaded` becomes `cd_loaded`.
 fn snake_case(name: &str) -> String {
     let mut output = String::with_capacity(name.len());
@@ -152,21 +175,13 @@ fn snake_case(name: &str) -> String {
     output
 }
 
-fn ancestor(depth: usize) -> String {
-    "super::".repeat(depth - 1) + "super"
-}
-
-/// `user` re-exports the module containing `include_machine!`. Rust only allows `super`
-/// at the start of a path, so an explicit parent needs the full path instead.
+/// Callback paths are relative to the module containing `include_machine!`.
 fn resolve_function(path: &str, depth: usize) -> String {
     let path = path.strip_prefix("self::").unwrap_or(path);
-    if path.starts_with("super::") {
-        return "super::".repeat(depth + 1) + path;
-    }
     if path.starts_with("::") || path.starts_with("crate::") {
         return path.into();
     }
-    format!("user::{path}")
+    "super::".repeat(depth) + path
 }
 
 /// Unrooted event types may come from the prelude or an external crate.
@@ -184,7 +199,7 @@ mod tests {
     fn check(name: &str, body: &str) -> Result<(), GenerationError> {
         let source = format!("@startuml {name}\n[*] -> Idle\n{body}\n@enduml");
         let diagram = crate::transform::transform(&plantstate_puml::parse(&source).unwrap());
-        resolve(&diagram).map(|_| ())
+        crate::validate::validate(&diagram).map(|_| ())
     }
 
     #[test]
@@ -192,8 +207,16 @@ mod tests {
         for (diagram, body, keyword) in [
             ("Match", "", "match"),
             ("Gen", "", "gen"),
-            ("Player", "state Super {\n[*] -> Off\n}", "super"),
-            ("Player", "state Type {\n[*] -> Off\n}", "type"),
+            (
+                "Player",
+                "Idle -> Super : Go\nstate Super {\n[*] -> Off\n}",
+                "super",
+            ),
+            (
+                "Player",
+                "Idle -> Type : Go\nstate Type {\n[*] -> Off\n}",
+                "type",
+            ),
         ] {
             assert!(matches!(
                 check(diagram, body),
@@ -208,13 +231,6 @@ mod tests {
         for (body, conflict) in [
             ("Idle -> Idle : Go\nIdle -> Idle : other::Go", "Go"),
             ("Idle -> Idle : events::NoEvent", "NoEvent"),
-            ("Idle -> Idle : self::PlayerQueue", "PlayerQueue"),
-            ("Idle : flag PlayerEvent", "PlayerEvent"),
-            ("Idle : flag PlayerStates", "PlayerStates"),
-            (
-                "Idle : flag HttpReady\nIdle : flag HTTPReady",
-                "is_http_ready",
-            ),
         ] {
             assert!(
                 matches!(check("Player", body), Err(GenerationError::PublicNameClash { name, .. }) if name == conflict)
@@ -224,11 +240,25 @@ mod tests {
             check("player", ""),
             Err(GenerationError::PublicNameClash { .. })
         ));
-        let body = "state HttpReady {\n[*] -> A\n}\nstate HTTPReady {\n[*] -> B\n}";
+        let body = "Idle -> HttpReady : Go\nHttpReady -> HTTPReady : Next\n\
+                    state HttpReady {\n[*] -> A\n}\nstate HTTPReady {\n[*] -> B\n}";
         assert_eq!(
             check("Player", body).unwrap_err().to_string(),
             "module for `HttpReady` and module for `HTTPReady` both require the public Rust name `http_ready` in the same scope"
         );
+    }
+
+    #[test]
+    fn validation_resolves_reserved_names_in_their_own_scopes() {
+        let source = "@startuml Player\n[*] -> Flags\nstate Flags {\n\
+                      [*] -> event\nevent : flag Event\nevent -> Root : Go\nRoot : flag Root\n\
+                      }\n@enduml";
+        let diagram = crate::transform::transform(&plantstate_puml::parse(source).unwrap());
+        let names = crate::validate::validate(&diagram).unwrap();
+        let child = &names.children["Flags"];
+        assert_eq!(child.module, "flags_2");
+        assert_eq!(child.markers["event"], "event2");
+        assert_eq!(child.markers["Root"], "Root2");
     }
 
     #[test]
@@ -243,15 +273,13 @@ mod tests {
     }
 
     #[test]
-    fn private_dispatch_methods_are_distinct_rust_identifiers() {
-        let inputs = ["HttpReady", "HTTPReady", "Match", "Über", "状態"];
-        let mut scope = Scope::default();
-        let mut seen = std::collections::HashSet::new();
-        for input in inputs.iter().cycle().take(100) {
-            let name = scope.allocate(dispatch_method(input, "Go"));
-            assert!(plantstate_puml::is_valid_rust_identifier(&name), "{name}");
-            assert!(seen.insert(name));
-        }
+    fn flags_have_their_own_namespace() {
+        check(
+            "Player",
+            "Idle -> Idle : self::PlayerQueue\nIdle : flag Event\nIdle : flag PlayerStates\n\
+             Idle : flag HttpReady\nIdle : flag HTTPReady",
+        )
+        .unwrap();
     }
 
     #[test]
@@ -272,17 +300,13 @@ mod tests {
     #[test]
     fn resolves_paths() {
         for (path, depth, expected) in [
-            ("a", 2, "user::a"),
-            ("a::b", 2, "user::a::b"),
+            ("a", 2, "super::super::a"),
+            ("a::b", 2, "super::super::a::b"),
             ("crate::a", 2, "crate::a"),
             ("::a::b", 2, "::a::b"),
-            ("self::a", 1, "user::a"),
-            ("super::a", 1, "super::super::super::a"),
-            (
-                "self::super::super::a",
-                2,
-                "super::super::super::super::super::a",
-            ),
+            ("self::a", 1, "super::a"),
+            ("super::a", 1, "super::super::a"),
+            ("self::super::super::a", 2, "super::super::super::super::a"),
         ] {
             assert_eq!(resolve_function(path, depth), expected);
         }

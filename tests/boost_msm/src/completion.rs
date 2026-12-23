@@ -2,11 +2,9 @@
 
 use std::cell::Cell;
 
-use plantstate::StateMachine;
-
 use crate::support::*;
-use completion::InState2;
-use completion_regions::{InState1c, InState2c};
+use completion::flags::InState2;
+use completion_regions::flags::{InState1c, InState2c};
 
 plantstate::include_machine!(Completion);
 plantstate::include_machine!(CompletionComposite);
@@ -28,9 +26,9 @@ struct CompletionComposite {
 
 struct CompletionRegions;
 
-fail_on_unhandled!(Completion);
-fail_on_unhandled!(CompletionComposite);
-fail_on_unhandled!(CompletionRegions);
+fail_on_unhandled!(Completion, completion);
+fail_on_unhandled!(CompletionComposite, completion_composite);
+fail_on_unhandled!(CompletionRegions, completion_regions);
 
 trait Condition {
     fn condition_is_true(&self) -> bool;
@@ -53,14 +51,14 @@ fn condition_is_true<C: Condition, E>(context: &C, _: &E) -> bool {
     context.condition_is_true()
 }
 
-fn upper_condition_is_true(context: &CompletionComposite, _: &CompletionCompositeEvent) -> bool {
+fn upper_condition_is_true(context: &CompletionComposite, _: &completion_composite::Event) -> bool {
     context.upper_guard_calls.update(|count| count + 1);
     false
 }
 
 #[test]
 fn simple_states() {
-    let mut state_machine = StateMachine::new(Completion::default());
+    let mut state_machine = completion::Machine::new(Completion::default());
     assert_eq!(state_machine.guard_calls.take(), 1);
 
     // 0 in `backmp11`, which only tries anonymous transitions after a state was entered.
@@ -79,14 +77,14 @@ fn simple_states() {
 
 #[test]
 fn composite_states() {
-    let state_machine = StateMachine::new(CompletionComposite::default());
+    let state_machine = completion_composite::Machine::new(CompletionComposite::default());
     // 0 in `backmp11`, which never takes anonymous transitions of a composite state.
     assert_eq!(state_machine.upper_guard_calls.get(), 1);
 }
 
 #[test]
 fn orthogonal_regions() {
-    let state_machine = StateMachine::new(CompletionRegions);
+    let state_machine = completion_regions::Machine::new(CompletionRegions);
     assert!(state_machine.is_flag_set::<InState1c>());
     assert!(state_machine.is_flag_set::<InState2c>());
 }

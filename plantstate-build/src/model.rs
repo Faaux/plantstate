@@ -63,21 +63,7 @@ pub struct Transition<'src> {
     pub guard: Option<Guard<'src>>,
 }
 
-impl Machine<'_> {
-    /// Whether any state in here has the flag, no matter how deeply nested it is.
-    pub fn has_flag(&self, flag: &str) -> bool {
-        self.regions.iter().any(|region| region.has_flag(flag))
-    }
-}
-
 impl<'src> Region<'src> {
-    /// Whether any state in here has the flag, no matter how deeply nested it is.
-    pub fn has_flag(&self, flag: &str) -> bool {
-        self.states
-            .iter()
-            .any(|state| state.flags.contains(&flag) || state.contains_flag(flag))
-    }
-
     /// The transitions which lead to the initial state. A valid region has exactly one.
     pub fn initial_transitions(&self) -> impl Iterator<Item = &Transition<'src>> {
         let is_initial = |transition: &&Transition| transition.source == INITIAL_OR_FINAL;
@@ -88,15 +74,6 @@ impl<'src> Region<'src> {
     pub fn state_transitions(&self) -> impl Iterator<Item = &Transition<'src>> {
         let has_source = |transition: &&Transition| transition.source != INITIAL_OR_FINAL;
         self.transitions.iter().filter(has_source)
-    }
-}
-
-impl State<'_> {
-    /// Whether this is a composite state with a state in it that has the flag.
-    pub fn contains_flag(&self, flag: &str) -> bool {
-        self.machine
-            .as_ref()
-            .is_some_and(|machine| machine.has_flag(flag))
     }
 }
 

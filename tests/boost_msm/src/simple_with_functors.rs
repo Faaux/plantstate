@@ -2,11 +2,11 @@
 
 use std::cell::Cell;
 
-use plantstate::{Outcome, StateMachine};
+use plantstate::Outcome;
 
 use crate::player::{CD, CdDetected, DVD, OpenClose, Pause, Stop, good_disk_format};
 use crate::support::*;
-use simple_with_functors::{InEmpty, InOpen, InPaused, InPlaying, InStopped};
+use simple_with_functors::flags::{InEmpty, InOpen, InPaused, InPlaying, InStopped};
 
 plantstate::include_machine!(SimpleWithFunctors);
 
@@ -31,7 +31,7 @@ struct SimpleWithFunctors {
     event_counter: u32,
 }
 
-fail_on_unhandled!(SimpleWithFunctors);
+fail_on_unhandled!(SimpleWithFunctors, simple_with_functors);
 count_states!(SimpleWithFunctors: empty, open, stopped, playing, paused);
 empty_actions!(
     open_drawer,
@@ -41,31 +41,31 @@ empty_actions!(
     stop_and_open,
 );
 
-fn test_fct(player: &mut SimpleWithFunctors, event: &Play, _: &mut SimpleWithFunctorsQueue) {
+fn test_fct(player: &mut SimpleWithFunctors, event: &Play) {
     event.counter.update(|count| count + 1);
     player.test_fct += 1;
 }
 
-fn start_playback(player: &mut SimpleWithFunctors, _: &Play, _: &mut SimpleWithFunctorsQueue) {
+fn start_playback(player: &mut SimpleWithFunctors, _: &Play) {
     player.start_playback += 1;
 }
 
-fn store_cd_info(_: &mut SimpleWithFunctors, _: &CdDetected, queue: &mut SimpleWithFunctorsQueue) {
-    queue.post(Play::default());
+fn store_cd_info(
+    _: &mut SimpleWithFunctors,
+    _: &CdDetected,
+    cb: &mut simple_with_functors::CallbackContext<'_>,
+) {
+    cb.post(Play::default());
 }
 
-fn resume_playback(_: &mut SimpleWithFunctors, event: &EndPause, _: &mut SimpleWithFunctorsQueue) {
+fn resume_playback(_: &mut SimpleWithFunctors, event: &EndPause) {
     event.counter.update(|count| count + 1);
 }
 
-fn store_event_counter(
-    player: &mut SimpleWithFunctors,
-    event: &SimpleWithFunctorsEvent,
-    _: &mut SimpleWithFunctorsQueue,
-) {
+fn store_event_counter(player: &mut SimpleWithFunctors, event: &simple_with_functors::Event) {
     player.event_counter = match event {
-        SimpleWithFunctorsEvent::Play(play) => play.counter.get(),
-        SimpleWithFunctorsEvent::EndPause(end_pause) => end_pause.counter.get(),
+        simple_with_functors::Event::Play(play) => play.counter.get(),
+        simple_with_functors::Event::EndPause(end_pause) => end_pause.counter.get(),
         _ => panic!("no other event leads to `Playing`"),
     };
 }
@@ -85,7 +85,7 @@ fn can_close_drawer(player: &SimpleWithFunctors, _: &OpenClose) -> bool {
 
 #[test]
 fn simple_with_functors_test() {
-    let mut p = StateMachine::new(SimpleWithFunctors::default());
+    let mut p = simple_with_functors::Machine::new(SimpleWithFunctors::default());
     assert_eq!(p.entered.empty, 1);
 
     p.process_event(OpenClose);

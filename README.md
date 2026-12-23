@@ -5,7 +5,7 @@ Draw a state machine in [PlantUML](https://plantuml.com/state-diagram), get Rust
 The diagram defines the states and transitions. You write the data, events, guards and actions in plain Rust. The behavior follows [Boost.MSM](https://www.boost.org/doc/libs/release/libs/msm/): nested states, orthogonal regions, deferred events, anonymous transitions and flags.
 
 - **Easy to use.** No state structs to write, few generics, and mistakes are compile errors.
-- **Pleasant to debug.** The generated code is a normal Rust file. "Go to definition" opens it, breakpoints work in it.
+- **Pleasant to debug.** Each composite gets a Rust file. Step from the runtime into the generated matches with ordinary breakpoints.
 - **Fast dispatch.** Finding the transitions for an event takes constant time per active region.
 
 ## Example
@@ -25,10 +25,10 @@ The diagram, in `src/machines/player.puml`:
 
 ```toml
 [dependencies]
-plantstate = "0.1"
+plantstate = "0.3"
 
 [build-dependencies]
-plantstate-build = "0.1"
+plantstate-build = "0.3"
 ```
 
 `build.rs`:
@@ -42,7 +42,7 @@ fn main() {
 The code you write:
 
 ```rust
-use plantstate::{Hooks, Outcome, StateMachine};
+use plantstate::{Hooks, Outcome};
 
 plantstate::include_machine!(Player);
 
@@ -50,9 +50,7 @@ plantstate::include_machine!(Player);
 struct Player {
     disc: Option<String>,
 }
-impl Hooks for Player {
-    // Simple hooks that are called when e.g. an internally sent event has no matching transition
-}
+impl Hooks<player::Root> for Player {}
 
 // Events
 struct Play;
@@ -67,12 +65,12 @@ fn has_disc(player: &Player) -> bool {
 fn start_motor(_player: &mut Player) {}
 
 fn main() {
-    let mut player = StateMachine::new(Player { disc: None });
+    let mut player = player::Machine::new(Player { disc: None });
     assert_eq!(player.process_event(Play), Outcome::GuardRejected);
 
     player.disc = Some("Abbey Road".into());
     assert_eq!(player.process_event(Play), Outcome::Handled);
-    assert!(player.is_flag_set::<player::Spinning>());
+    assert!(player.is_flag_set::<player::flags::Spinning>());
 }
 ```
 
@@ -84,46 +82,44 @@ fn main() {
 |---|---|---|
 | Context | `struct Player` | Your data. Owned by the state machine. |
 | Event | Any Rust type | Passed by value, does not need `Clone`. |
-| Transition guard | `fn(&Player) -> bool` | Read-only context. Event and machine are optional. |
-| Transition action | `fn(&mut Player)` | Mutable context. Event and machine are optional. |
-| Entry, exit | `fn(&mut Player, &PlayerEvent, &mut PlayerQueue)` | Gets the event enum, because different events can lead here. |
-| Hooks | `impl Hooks for Player {}` | Required, but every function in it is optional. |
+| Transition guard | `fn(&Player) -> bool` | Read-only application context. Event and callback context are optional. |
+| Transition action | `fn(&mut Player)` | Mutable application context. Event and callback context are optional. |
+| Entry, exit | `fn(&mut Player, &player::Event)` | The optional event is the whole enum, because different events can lead here. |
+| Hooks | `impl Hooks<player::Root> for Player {}` | Required. Override `on_unhandled` to handle unmatched events. |
 
 - **Lookup:** guards and actions are free functions. The diagram names them, and events, by Rust path (`actions::skip`). Paths are resolved from the module that calls `include_machine!`, even inside composite states. Use `crate::` for the crate root and `::other_crate::` for an external crate.
 - **Sharing a transition callback:** omit the event or take it by reference generically, e.g. `fn log<E>(_: &mut Player, _: &E)`.
-- **`*` and anonymous transitions:** their guards and actions can take `&PlayerEvent`, as there is no single event type.
-- **No event:** for the initial entry, anonymous transitions and the exit on drop, the event is `PlayerEvent::NoEvent`.
+- **`*` and anonymous transitions:** their guards and actions can take `&player::Event`, as there is no single event type.
+- **No event:** for the initial entry, anonymous transitions and the exit on drop, the event is `player::Event::NoEvent`.
 
 ### Transition callbacks
 
-Always put the context first, then optionally the event by reference and the machine by value, in that order. For a `Play` transition, the four forms are:
+Put the application context first, then optionally the event by reference and the callback context, in that order. Guards receive the callback context by value; actions borrow it mutably. For a `Play` transition, the four forms are:
 
 | Guard | Action |
 |---|---|
 | `fn(&Player) -> bool` | `fn(&mut Player)` |
 | `fn(&Player, &Play) -> bool` | `fn(&mut Player, &Play)` |
-| `fn(&Player, Machine<'_, Player>) -> bool` | `fn(&mut Player, Machine<'_, Player>)` |
-| `fn(&Player, &Play, Machine<'_, Player>) -> bool` | `fn(&mut Player, &Play, Machine<'_, Player>)` |
+| `fn(&Player, player::CallbackContext<'_>) -> bool` | `fn(&mut Player, &mut player::CallbackContext<'_>)` |
+| `fn(&Player, &Play, player::CallbackContext<'_>) -> bool` | `fn(&mut Player, &Play, &mut player::CallbackContext<'_>)` |
 
-`Machine` can read flags in any region and post events, but cannot re-enter the state machine. For example, given `Playing : flag Spinning`, an anonymous guard in another region can read it without taking an event:
+`CallbackContext` can read flags in any region and post events, but cannot re-enter the state machine. For example, given `Playing : flag Spinning`, an anonymous guard in another region can read it without taking an event:
 
 ```rust
-use plantstate::Machine;
-
-fn spinning(_: &Player, machine: Machine<'_, Player>) -> bool {
-    machine.is_flag_set::<player::Spinning>()
+fn spinning(_: &Player, cb: player::CallbackContext<'_>) -> bool {
+    cb.is_flag_set::<player::flags::Spinning>()
 }
 
-fn stop_if_spinning(_: &mut Player, mut machine: Machine<'_, Player>) {
-    if machine.is_flag_set::<player::Spinning>() {
-        machine.post(Stop);
+fn stop_if_spinning(_: &mut Player, cb: &mut player::CallbackContext<'_>) {
+    if cb.is_flag_set::<player::flags::Spinning>() {
+        cb.post(Stop);
     }
 }
 ```
 
-Posts are processed after the current event, before `process_event` returns. A guard's posts are queued even if the guard rejects. Existing actions taking `(&mut Player, &Play, &mut PlayerQueue)` still work. To read flags as well, replace the queue argument with `mut machine: Machine<'_, Player>` and use `machine.post(...)`.
+Posts are processed after the current event, before `process_event` returns. A guard's posts are queued even if the guard rejects. Bind its argument as `mut cb` to post.
 
-Entry and exit actions still take `(&mut Player, &PlayerEvent, &mut PlayerQueue)` and post with `queue.post(Stop)`. Their guards take `(&Player, &PlayerEvent)`. Either can take an additional last argument `flags: plantstate::Flags<'_, Player>` to read `flags.is_flag_set::<player::Spinning>()`.
+Entry and exit guards and actions support the same four forms with `&player::Event` instead of `&Play`.
 
 ### When flags are visible
 
@@ -198,22 +194,23 @@ An event that two regions defer is stored once, and there is a single queue for 
 
 | Name | Purpose |
 |---|---|
-| `PlayerEvent` | Enum of all events in the diagram, plus `NoEvent` |
-| `PlayerQueue` | The queue passed to entry, exit and legacy transition actions |
-| `PlayerMachine` | Trait with `process_event`. Import it to call `process_event` from other modules. |
-| `player` | Module with the generated code and the flags |
+| `player::Machine` | Owns the context and active states. Call `new` and `process_event` directly. |
+| `player::Event` | Enum of all events in the diagram, plus `NoEvent` |
+| `player::CallbackContext` | Read flags and post events from callbacks |
+| `player::flags` | Flag types for `is_flag_set` |
+| `player::Root` | Diagram type used by `Hooks` |
 
-A composite state `Playing` gets its own module, `player::playing`, so two composite states can both contain an `Idle`. Dispatch is one `match` per region on state and event. The transitions for a state and an event are a function such as `stopped_on_play`, with their diagram lines as its doc comment.
+A composite state `Playing` gets its own module, `player::playing`, so two composite states can both contain an `Idle`. The root is in `OUT_DIR/plantstate/Player.rs` and `Playing` in `OUT_DIR/plantstate/Player/playing.rs`. Each region has a `dispatch_local` match for local transitions. Regions with nested states, flags or hooks also have an `active` match shared by entry, dispatch and exit. Region types are named after their initial state, e.g. `StoppedRegion`.
 
 ### Names
 
 Diagram names and generated identifiers must be valid Rust identifiers, not keywords or raw identifiers. The generator reports conflicting public names instead of renaming them. It only adds numeric suffixes to private helpers.
 
-- States, events and flags can share a name. For instance, `Ready : flag Ready` sets `player::Ready` without hiding an event type `Ready` in your module.
+- States, events and flags can share a name. For instance, `Ready : flag Ready` sets `player::flags::Ready` without hiding an event type `Ready` in your module.
 - Diagrams and composite states generate snake-case modules. `Match` would generate the keyword `match`, and a lowercase context `player` would conflict with its own module. Use a name like `MatchPlayer` instead.
-- Simple states `HttpReady` and `HTTPReady` can coexist. As sibling composites they would both generate `http_ready`, and as flags they would both generate the public accessor `is_http_ready`. Both cases are errors.
+- Simple states or flags `HttpReady` and `HTTPReady` can coexist. As sibling composites they would both generate `http_ready`, which is an error.
 - The event enum uses the last component of each event path. `audio::Play` and `video::Play` would both need a `Play` variant, and `NoEvent` is reserved. Use distinct Rust import aliases in the diagram in these cases.
-- Leave the four names in the table above free in the module that calls `include_machine!`. Flags live inside `player`, alongside `PlayerEvent`, `PlayerQueue`, `PlayerMachine`, `PlayerStates` and the composite modules, so they cannot reuse those names.
+- Leave `player` free in the module that calls `include_machine!(Player)`.
 
 ## Limits
 
@@ -236,7 +233,7 @@ With the feature `tracing`, the state machine logs what it does with [tracing](h
 
 ```toml
 [dependencies]
-plantstate = { version = "0.1", features = ["tracing"] }
+plantstate = { version = "0.3", features = ["tracing"] }
 ```
 
 Everything is logged with the target `plantstate`, whichever module the state machine is in. `RUST_LOG=plantstate=debug` turns it on.
@@ -252,7 +249,7 @@ Every event passed to `process_event` gets a span with the names of the state ma
 
 | Crate | Role |
 |---|---|
-| `plantstate` | Small runtime: `StateMachine`, `Queue`, `Outcome`, `Hooks` |
+| `plantstate` | Runtime: `RootMachine`, `CallbackContext`, `Outcome`, `Hooks` |
 | `plantstate-build` | Finds the diagrams and generates the code |
 | `plantstate-puml` | Parses the diagrams |
 

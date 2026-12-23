@@ -6,9 +6,11 @@ use plantstate_puml::Trigger;
 
 use crate::error::GenerationError;
 use crate::model::{Diagram, INITIAL_OR_FINAL, Machine, Region, State, Transition};
+use crate::names::{self, MachineNames};
 
-pub fn validate(diagram: &Diagram) -> Result<(), GenerationError> {
-    validate_machine(&diagram.root, &HashSet::new())
+pub fn validate(diagram: &Diagram) -> Result<MachineNames, GenerationError> {
+    validate_machine(&diagram.root, &HashSet::new())?;
+    names::validate(diagram)
 }
 
 /// A reference to an enclosing state would cross a composite boundary. Sibling
@@ -161,7 +163,7 @@ mod tests {
     /// Validates a diagram with the given content.
     fn check(body: &str) -> Result<(), GenerationError> {
         let source = format!("@startuml M\n{body}\n@enduml");
-        validate(&transform(&plantstate_puml::parse(&source).unwrap()))
+        validate(&transform(&plantstate_puml::parse(&source).unwrap())).map(|_| ())
     }
 
     #[test]

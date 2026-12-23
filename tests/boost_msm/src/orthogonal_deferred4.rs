@@ -1,6 +1,6 @@
 //! OrthogonalDeferred4.cpp
 
-use plantstate::{Outcome, StateMachine};
+use plantstate::Outcome;
 
 use crate::support::*;
 
@@ -14,9 +14,9 @@ struct OrthogonalDeferred4 {
     actions: u32,
 }
 
-fail_on_unhandled!(OrthogonalDeferred4);
+fail_on_unhandled!(OrthogonalDeferred4, orthogonal_deferred4);
 
-fn action(context: &mut OrthogonalDeferred4, _: &Ping, _: &mut OrthogonalDeferred4Queue) {
+fn action(context: &mut OrthogonalDeferred4, _: &Ping) {
     context.actions += 1;
 }
 
@@ -26,14 +26,14 @@ fn conditional(context: &OrthogonalDeferred4, _: &Ping) -> bool {
 
 #[test]
 fn guard_reject_test() {
-    let mut sm = StateMachine::new(OrthogonalDeferred4::default());
+    let mut sm = orthogonal_deferred4::Machine::new(OrthogonalDeferred4::default());
     assert_eq!(sm.process_event(Ping), Outcome::Deferred);
     assert_eq!(sm.actions, 0);
 }
 
 #[test]
 fn handle_discard_test() {
-    let mut sm = StateMachine::new(OrthogonalDeferred4 {
+    let mut sm = orthogonal_deferred4::Machine::new(OrthogonalDeferred4 {
         conditional: true,
         ..Default::default()
     });

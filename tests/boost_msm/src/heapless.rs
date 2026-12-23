@@ -1,7 +1,5 @@
 //! Backmp11Heapless.cpp, only the events posted while the machine starts
 
-use plantstate::StateMachine;
-
 use crate::support::*;
 
 plantstate::include_machine!(Heapless);
@@ -13,20 +11,20 @@ struct Heapless {
     events: u32,
 }
 
-fail_on_unhandled!(Heapless);
+fail_on_unhandled!(Heapless, heapless);
 
-fn post_greets(_: &mut Heapless, _: &HeaplessEvent, queue: &mut HeaplessQueue) {
-    queue.post(Greet);
-    queue.post(Greet);
-    queue.post(Greet);
+fn post_greets(_: &mut Heapless, _: &heapless::Event, cb: &mut heapless::CallbackContext<'_>) {
+    cb.post(Greet);
+    cb.post(Greet);
+    cb.post(Greet);
 }
 
-fn count_event(context: &mut Heapless, _: &Greet, _: &mut HeaplessQueue) {
+fn count_event(context: &mut Heapless, _: &Greet) {
     context.events += 1;
 }
 
 #[test]
 fn heapless_state_machine() {
-    let sm = StateMachine::new(Heapless::default());
+    let sm = heapless::Machine::new(Heapless::default());
     assert_eq!(sm.events, 3);
 }

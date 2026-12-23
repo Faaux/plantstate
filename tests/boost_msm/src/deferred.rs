@@ -2,7 +2,7 @@
 
 use std::mem::take;
 
-use plantstate::{Outcome, StateMachine};
+use plantstate::Outcome;
 
 use crate::support::*;
 
@@ -42,10 +42,10 @@ struct ActionDeferred {
     log: Log,
 }
 
-fail_on_unhandled!(ConditionallyDeferred);
-fail_on_unhandled!(DeferInSubstate);
-fail_on_unhandled!(DeferOnTwoLevels);
-fail_on_unhandled!(ActionDeferred);
+fail_on_unhandled!(ConditionallyDeferred, conditionally_deferred);
+fail_on_unhandled!(DeferInSubstate, defer_in_substate);
+fail_on_unhandled!(DeferOnTwoLevels, defer_on_two_levels);
+fail_on_unhandled!(ActionDeferred, action_deferred);
 
 /// What `action` was called with, shared by all state machines.
 #[derive(Default)]
@@ -95,7 +95,7 @@ impl Record for Event3 {
     }
 }
 
-fn action<C: AsMut<Log>, E: Record, Q>(context: &mut C, event: &E, _: &mut Q) {
+fn action<C: AsMut<Log>, E: Record>(context: &mut C, event: &E) {
     event.record(context.as_mut());
 }
 
@@ -106,7 +106,7 @@ fn is_marked_for_deferral(_: &ConditionallyDeferred, event: &Event3) -> bool {
 /// The part of `property_deferred` which does not depend on the other regions.
 #[test]
 fn property_deferred() {
-    let mut fsm = StateMachine::new(ConditionallyDeferred::default());
+    let mut fsm = conditionally_deferred::Machine::new(ConditionallyDeferred::default());
 
     // The event gets conditionally deferred.
     let outcome = fsm.process_event(Event3 {
@@ -127,7 +127,7 @@ fn property_deferred() {
 
 #[test]
 fn hierarchical_deferral_subsubstate() {
-    let mut fsm = StateMachine::new(DeferInSubstate::default());
+    let mut fsm = defer_in_substate::Machine::new(DeferInSubstate::default());
 
     assert_eq!(fsm.process_event(Event1 { id: 0 }), Outcome::Deferred);
     assert_eq!(fsm.log.event1_ids, []);
@@ -138,7 +138,7 @@ fn hierarchical_deferral_subsubstate() {
 
 #[test]
 fn hierarchical_deferral_fsm_parameter() {
-    let mut fsm = StateMachine::new(DeferOnTwoLevels::default());
+    let mut fsm = defer_on_two_levels::Machine::new(DeferOnTwoLevels::default());
 
     assert_eq!(fsm.process_event(Event1 { id: 0 }), Outcome::Deferred);
     assert_eq!(fsm.log.event1_ids, []);
@@ -156,7 +156,7 @@ fn hierarchical_deferral_fsm_parameter() {
 
 #[test]
 fn action_deferred() {
-    let mut fsm = StateMachine::new(ActionDeferred::default());
+    let mut fsm = action_deferred::Machine::new(ActionDeferred::default());
 
     // One region handles the event while the other one defers it, so it is retried right away. Boost expects
     // only one action here and for `Event2`, as `backmp11` waits for the next event. The older back-ends do

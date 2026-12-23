@@ -1,9 +1,7 @@
 //! BigWithFunctors.cpp
 
-use plantstate::StateMachine;
-
 use crate::support::*;
-use big_with_functors::{InState1, InState12};
+use big_with_functors::flags::{InState1, InState12};
 
 plantstate::include_machine!(BigWithFunctors);
 
@@ -16,7 +14,7 @@ struct BigWithFunctors {
     exited: StateCounters,
 }
 
-fail_on_unhandled!(BigWithFunctors);
+fail_on_unhandled!(BigWithFunctors, big_with_functors);
 count_states!(
     BigWithFunctors: state1, state2, state3, state4, state5, state6, state7, state8, state9,
     state10, state11, state12,
@@ -24,7 +22,7 @@ count_states!(
 
 #[test]
 fn big_with_functors_test() {
-    let mut p = StateMachine::new(BigWithFunctors::default());
+    let mut p = big_with_functors::Machine::new(BigWithFunctors::default());
     assert!(p.is_flag_set::<InState1>());
     assert_eq!(p.exited.state1, 0);
     assert_eq!(p.entered.state1, 1);

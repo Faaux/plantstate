@@ -1,6 +1,6 @@
 //! Not from Boost: a rule for retrying deferred events which no test of Boost covers.
 
-use plantstate::{Outcome, StateMachine};
+use plantstate::Outcome;
 
 use crate::support::*;
 
@@ -15,9 +15,9 @@ struct RetryRules {
     pings: u32,
 }
 
-fail_on_unhandled!(RetryRules);
+fail_on_unhandled!(RetryRules, retry_rules);
 
-fn count_ping(context: &mut RetryRules, _: &Ping, _: &mut RetryRulesQueue) {
+fn count_ping(context: &mut RetryRules, _: &Ping) {
     context.pings += 1;
 }
 
@@ -27,7 +27,7 @@ fn accepts_pong(_: &RetryRules, _: &Pong) -> bool {
 
 #[test]
 fn rejected_event_restarts_the_retries() {
-    let mut sm = StateMachine::new(RetryRules::default());
+    let mut sm = retry_rules::Machine::new(RetryRules::default());
 
     // Handled by one region and deferred by the other, so it is retried once right away.
     assert_eq!(sm.process_event(Ping), Outcome::Handled);

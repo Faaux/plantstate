@@ -1,6 +1,6 @@
 //! Backmp11RootSm.cpp and Backmp11Context.cpp
 
-use plantstate::{Outcome, StateMachine};
+use plantstate::Outcome;
 
 use crate::support::*;
 
@@ -17,14 +17,14 @@ struct RootSm {
     machine_exits: u32,
 }
 
-fail_on_unhandled!(RootSm);
+fail_on_unhandled!(RootSm, root_sm);
 empty_actions!(action);
 
-fn count_machine_entry(context: &mut RootSm, _: &RootSmEvent, _: &mut RootSmQueue) {
+fn count_machine_entry(context: &mut RootSm, _: &root_sm::Event) {
     context.machine_entries += 1;
 }
 
-fn count_machine_exit(context: &mut RootSm, _: &RootSmEvent, _: &mut RootSmQueue) {
+fn count_machine_exit(context: &mut RootSm, _: &root_sm::Event) {
     context.machine_exits += 1;
 }
 
@@ -34,7 +34,7 @@ fn guard(_: &RootSm, _: &TriggerActionWithGuard) -> bool {
 
 #[test]
 fn backmp11_root_sm_test() {
-    let mut upper_machine = StateMachine::new(RootSm::default());
+    let mut upper_machine = root_sm::Machine::new(RootSm::default());
     assert_eq!(upper_machine.machine_entries, 1);
 
     upper_machine.process_event(EnterSubFsm);

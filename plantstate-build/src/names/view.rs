@@ -1,84 +1,47 @@
-//! The data for the templates. Everything that is easier to decide in Rust than in a template is
-//! decided here, so the structs follow the generated code and not the diagram.
+//! The V1 template view. Resolve identifiers and callback paths before rendering.
 
 use plantstate_puml::Trigger;
 use serde::Serialize;
 
-use super::{
-    Api, Scope, ancestor, dispatch_method, flag_method, payload_path, region_field,
-    resolve_function,
-};
-use crate::GenerationError;
+use super::{MachineNames, Scope, payload_path, reserved, resolve_function, snake_case};
 use crate::model::{self, event_name, format_guard};
 
 #[derive(Serialize)]
 pub struct Diagram<'src> {
     name: &'src str,
-    api: Api,
-    api_module: String,
+    version: &'static str,
     payloads: String,
-    all_events: Vec<Event<'src>>,
-    all_flags: Vec<Flag<'src>>,
+    events: Vec<Event<'src>>,
+    flags: &'src [&'src str],
     flag_count: usize,
-    root: Machine<'src>,
-}
-
-#[derive(Serialize)]
-struct Flag<'src> {
-    name: &'src str,
-    method: String,
+    pub root: Machine<'src>,
 }
 
 #[derive(Serialize)]
 struct Event<'src> {
-    /// The name of the enum variant.
     name: &'src str,
-    /// The path of the type.
     path: String,
     alias: String,
 }
 
-struct Symbols<'a, 'src> {
-    events: &'a [Event<'src>],
-    flags: &'a [Flag<'src>],
-}
-
-/// The root or a composite state.
 #[derive(Serialize)]
-struct Machine<'src> {
-    name: &'src str,
+pub struct Machine<'src> {
+    root_machine: bool,
     module: String,
-    internal: String,
-    diagram_path: String,
-    user_path: String,
-    states_type: String,
-    /// All states without a body, the others are in `composites`.
-    simple_states: Vec<State<'src>>,
-    composites: Vec<Machine<'src>>,
+    pub path: String,
+    pub children: Vec<Machine<'src>>,
+    state: State,
     regions: Vec<Region<'src>>,
-    exit_order: Vec<String>,
+}
+
+#[derive(Serialize, Default)]
+struct State {
+    ty: String,
+    flags: Vec<usize>,
     entry: Vec<Behavior>,
     exit: Vec<Behavior>,
-    own_flags: Vec<usize>,
-    flags: Vec<MachineFlag>,
 }
 
-/// A flag of at least one state within a state machine.
-#[derive(Serialize)]
-struct MachineFlag {
-    method: String,
-    regions: Vec<String>,
-}
-
-#[derive(Serialize)]
-struct State<'src> {
-    name: &'src str,
-    entry: Vec<Behavior>,
-    exit: Vec<Behavior>,
-    own_flags: Vec<usize>,
-}
-
-/// The strings in here are Rust code and not just parts of the diagram, so they have to be owned.
 #[derive(Serialize)]
 struct Behavior {
     condition: Option<String>,
@@ -87,69 +50,61 @@ struct Behavior {
 
 #[derive(Serialize)]
 struct Region<'src> {
-    region_type: String,
+    ty: String,
     field: String,
-    states: Vec<&'src str>,
-    /// The subset of `states` which are machines themselves.
-    composite_names: Vec<&'src str>,
-    initial: &'src str,
-    dispatch_entries: Vec<DispatchEntry<'src>>,
-    flags: Vec<RegionFlag<'src>>,
+    variants: Vec<Variant<'src>>,
+    initial: String,
+    visit: bool,
+    entries: Vec<Entry<'src>>,
 }
 
 #[derive(Serialize)]
-struct RegionFlag<'src> {
-    method: String,
-    /// States with this flag.
-    states: Vec<&'src str>,
-    /// Composite states which do not have this flag, but contain a state which does.
-    composite_names: Vec<&'src str>,
+struct Variant<'src> {
+    name: &'src str,
+    composite: Option<String>,
+    leaf: Option<State>,
 }
 
-/// An entry of the dispatch table: everything that can happen for one state and event.
+impl Variant<'_> {
+    fn constructor(&self) -> String {
+        match &self.composite {
+            Some(ty) => format!("{}({ty}::INITIAL)", self.name),
+            None => self.name.into(),
+        }
+    }
+}
+
 #[derive(Serialize)]
-struct DispatchEntry<'src> {
-    method: String,
-    state: &'src str,
-    /// The name of the enum variant.
+struct Entry<'src> {
+    source: String,
     event: &'src str,
-    /// The path of the type within the variant. There is none for anonymous transitions.
-    payload: Option<String>,
-    /// In the order of the diagram. Only the last one can be without a condition.
-    transitions: Vec<Transition<'src>>,
-    /// Transitions after one without a condition.
-    unreachable: Vec<String>,
+    payload: bool,
+    transitions: Vec<Transition>,
     can_reject: bool,
+    unreachable: Vec<String>,
 }
 
 #[derive(Serialize)]
-struct Transition<'src> {
-    /// The line in the diagram.
-    diagram_line: String,
+struct Transition {
+    line: String,
     condition: Option<String>,
     actions: Vec<String>,
-    /// The variable passed to the actions.
     argument: &'static str,
     internal: bool,
-    target: &'src str,
-    reaction: &'static str,
+    deferred: bool,
+    target: String,
 }
 
 impl<'src> Diagram<'src> {
-    pub(super) fn new(
-        diagram: &model::Diagram<'src>,
-        api: Api,
-        module: String,
-        mut scope: Scope,
-    ) -> Result<Self, GenerationError> {
+    pub fn new(diagram: &'src model::Diagram<'src>, mut names: MachineNames) -> Self {
         let mut aliases = Scope::default();
         for path in &diagram.events {
             aliases.reserve(path.split("::").next().unwrap());
         }
-        let all_events: Vec<_> = diagram
+        let events = diagram
             .events
             .iter()
-            .map(|&path| {
+            .map(|path| {
                 let name = event_name(path);
                 Event {
                     name,
@@ -158,273 +113,204 @@ impl<'src> Diagram<'src> {
                 }
             })
             .collect();
-        // A flag's method must have the same name in every machine that propagates it.
-        let mut methods = Scope::default();
-        let mut all_flags = Vec::new();
-        for &name in &diagram.flags {
-            let method = flag_method(name);
-            methods.require(&method, format!("accessor for flag `{name}`"))?;
-            all_flags.push(Flag { name, method });
-        }
-        let symbols = Symbols {
-            events: &all_events,
-            flags: &all_flags,
-        };
-        let root = Machine::new(&symbols, &diagram.root, module, &mut scope, 1)?;
-        Ok(Self {
+        let payloads = names.scope.allocate("payloads".into());
+        let root = Machine::new(diagram, &diagram.root, names, diagram.name.into(), None, 1);
+        Self {
             name: diagram.name,
-            api,
-            // Private helpers yield to public composite modules such as `Api`.
-            api_module: scope.allocate("api".into()),
-            payloads: scope.allocate("payloads".into()),
-            all_events,
+            version: env!("CARGO_PKG_VERSION"),
+            payloads,
+            events,
+            flags: &diagram.flags,
+            flag_count: diagram.flags.len(),
             root,
-            flag_count: all_flags.len(),
-            all_flags,
-        })
+        }
     }
 }
 
 impl<'src> Machine<'src> {
-    /// `depth` counts public machine modules, excluding the private implementation module.
     fn new(
-        symbols: &Symbols<'_, 'src>,
+        diagram: &model::Diagram<'src>,
         machine: &model::Machine<'src>,
-        module: String,
-        scope: &mut Scope,
+        mut names: MachineNames,
+        path: String,
+        source: Option<&model::State>,
         depth: usize,
-    ) -> Result<Self, GenerationError> {
-        let states_type = format!("{}States", machine.name);
-        scope.require(&states_type, "generated states type")?;
-        let mut simple_states = Vec::new();
-        let mut composites = Vec::new();
-        for state in machine.regions.iter().flat_map(|region| &region.states) {
-            let own_flags = symbols
+    ) -> Self {
+        let state = match source {
+            Some(source) => State::new(diagram, source, names.ty, depth),
+            None => State {
+                ty: names.ty,
+                ..State::default()
+            },
+        };
+        let mut children = Vec::new();
+        let mut regions = Vec::new();
+        let mut fields = Scope::default();
+        for region in &machine.regions {
+            let mut variants = Vec::new();
+            for source in &region.states {
+                let mut variant = Variant {
+                    name: source.name,
+                    composite: None,
+                    leaf: None,
+                };
+                if let Some(child) = &source.machine {
+                    let child_names = names
+                        .children
+                        .remove(child.name)
+                        .expect("validated composite");
+                    variant.composite = Some(format!("{}::{}", child_names.module, child_names.ty));
+                    let child_path = format!("{path}/{}", child_names.module);
+                    children.push(Self::new(
+                        diagram,
+                        child,
+                        child_names,
+                        child_path,
+                        Some(source),
+                        depth + 1,
+                    ));
+                } else if let Some(ty) = names.markers.remove(source.name) {
+                    variant.leaf = Some(State::new(diagram, source, ty, depth));
+                }
+                variants.push(variant);
+            }
+            let initial = region
+                .initial_transitions()
+                .next()
+                .expect("validated initial state")
+                .target;
+            let ty = names.scope.allocate_type(format!("{initial}Region"));
+            regions.push(Region {
+                field: fields.allocate(snake_case(&ty)),
+                ty,
+                initial: variant(&variants, initial).constructor(),
+                visit: variants
+                    .iter()
+                    .any(|v| v.composite.is_some() || v.leaf.is_some()),
+                entries: entries(diagram, region, &variants, depth),
+                variants,
+            });
+        }
+        Self {
+            root_machine: depth == 1,
+            module: names.module,
+            path,
+            children,
+            state,
+            regions,
+        }
+    }
+}
+
+fn variant<'a, 'src>(variants: &'a [Variant<'src>], name: &str) -> &'a Variant<'src> {
+    variants
+        .iter()
+        .find(|v| v.name == name)
+        .expect("validated state")
+}
+
+impl State {
+    fn new(diagram: &model::Diagram, state: &model::State, ty: String, depth: usize) -> Self {
+        let behaviors = |items: &[model::Behavior]| {
+            items
+                .iter()
+                .map(|item| Behavior {
+                    condition: item
+                        .guard
+                        .as_ref()
+                        .map(|guard| condition(guard, "event", depth)),
+                    actions: actions(&item.actions, depth),
+                })
+                .collect()
+        };
+        Self {
+            ty,
+            flags: diagram
                 .flags
                 .iter()
                 .enumerate()
-                .filter_map(|(index, flag)| state.flags.contains(&flag.name).then_some(index))
-                .collect();
-            match &state.machine {
-                Some(machine) => composites.push(Self {
-                    entry: behaviors(&state.entry, depth + 1),
-                    exit: behaviors(&state.exit, depth + 1),
-                    own_flags,
-                    ..Self::new(
-                        symbols,
-                        machine,
-                        scope.module(machine.name)?,
-                        &mut Scope::default(),
-                        depth + 1,
-                    )?
-                }),
-                None => simple_states.push(State {
-                    name: state.name,
-                    entry: behaviors(&state.entry, depth),
-                    exit: behaviors(&state.exit, depth),
-                    own_flags,
-                }),
-            }
-        }
-
-        let regions = machine.regions.iter();
-        Ok(Self {
-            name: machine.name,
-            module,
-            internal: scope.allocate("internal".into()),
-            diagram_path: ancestor(depth),
-            user_path: ancestor(depth + 1),
-            states_type,
-            simple_states,
-            composites,
-            regions: regions
-                .enumerate()
-                .map(|(index, region)| Region::new(symbols, machine.name, index, region, depth))
+                .filter_map(|(i, flag)| state.flags.contains(flag).then_some(i))
                 .collect(),
-            exit_order: (0..machine.regions.len()).rev().map(region_field).collect(),
-            entry: Vec::new(),
-            exit: Vec::new(),
-            own_flags: Vec::new(),
-            flags: machine_flags(symbols.flags, machine),
-        })
-    }
-}
-
-impl<'src> Region<'src> {
-    fn new(
-        symbols: &Symbols<'_, 'src>,
-        machine: &str,
-        index: usize,
-        region: &model::Region<'src>,
-        depth: usize,
-    ) -> Self {
-        let initial = region.initial_transitions().next();
-        let flags = region_flags(symbols.flags, region);
-        let mut methods = Scope::default();
-        for flag in &flags {
-            methods.reserve(&flag.method);
-        }
-        Self {
-            region_type: format!("{machine}Region{index}"),
-            field: region_field(index),
-            states: names(region, |_| true),
-            composite_names: names(region, |state| state.machine.is_some()),
-            initial: initial.expect("the diagram has been validated").target,
-            dispatch_entries: dispatch_entries(symbols.events, region, depth, methods),
-            flags,
+            entry: behaviors(&state.entry),
+            exit: behaviors(&state.exit),
         }
     }
 }
 
-/// Returns the names of all states for which `filter` is true.
-fn names<'src>(
+/// Expand wildcards in place so named and wildcard guards retain diagram priority.
+fn entries<'src>(
+    diagram: &model::Diagram<'src>,
     region: &model::Region<'src>,
-    filter: impl Fn(&model::State) -> bool,
-) -> Vec<&'src str> {
-    let states = region.states.iter().filter(|state| filter(state));
-    states.map(|state| state.name).collect()
-}
-
-fn machine_flags(flags: &[Flag], machine: &model::Machine) -> Vec<MachineFlag> {
-    let flags = flags.iter().map(|flag| MachineFlag {
-        method: flag.method.clone(),
-        regions: (0..machine.regions.len())
-            .filter(|&index| machine.regions[index].has_flag(flag.name))
-            .map(region_field)
-            .collect(),
-    });
-    flags.filter(|flag| !flag.regions.is_empty()).collect()
-}
-
-fn region_flags<'src>(flags: &[Flag], region: &model::Region<'src>) -> Vec<RegionFlag<'src>> {
-    let flags = flags.iter().filter(|flag| region.has_flag(flag.name));
-    flags
-        .map(|flag| RegionFlag {
-            method: flag.method.clone(),
-            states: names(region, |state| state.flags.contains(&flag.name)),
-            composite_names: names(region, |state| {
-                !state.flags.contains(&flag.name) && state.contains_flag(flag.name)
-            }),
-        })
-        .collect()
-}
-
-/// Builds the dispatch table.
-fn dispatch_entries<'src>(
-    events: &[Event<'src>],
-    region: &model::Region<'src>,
+    variants: &[Variant<'src>],
     depth: usize,
-    mut methods: Scope,
-) -> Vec<DispatchEntry<'src>> {
-    let mut dispatch_entries = Vec::new();
+) -> Vec<Entry<'src>> {
+    let mut entries = Vec::<Entry>::new();
     for transition in region.state_transitions() {
-        // Without a single type of event, guards and actions get the enum instead of its payload.
-        let (matching, argument) = match &transition.trigger {
-            Trigger::Anonymous => {
-                let dispatch_entry = find_or_add(
-                    &mut dispatch_entries,
-                    &mut methods,
-                    transition.source,
-                    "NoEvent",
-                    None,
-                );
-                dispatch_entry.add(transition, "event", depth);
-                continue;
+        let mut add = |event, argument| {
+            let source = transition.source;
+            let index = entries
+                .iter()
+                .position(|item| item.source == source && item.event == event)
+                .unwrap_or_else(|| {
+                    entries.push(Entry {
+                        source: source.into(),
+                        event,
+                        payload: event != reserved::EVENT,
+                        transitions: Vec::new(),
+                        can_reject: true,
+                        unreachable: Vec::new(),
+                    });
+                    entries.len() - 1
+                });
+            let entry = &mut entries[index];
+            if !entry.can_reject {
+                entry.unreachable.push(transition.to_string());
+                return;
             }
-            Trigger::Any => (events, "event"),
-            Trigger::Named(path) => {
-                let name = event_name(path);
-                let event = events
-                    .iter()
-                    .find(|event| event.name == name)
-                    .expect("all events are collected");
-                (std::slice::from_ref(event), "payload")
-            }
+            entry.can_reject = transition.guard.is_some();
+            entry.transitions.push(Transition {
+                line: transition.to_string(),
+                condition: transition
+                    .guard
+                    .as_ref()
+                    .map(|guard| condition(guard, argument, depth)),
+                actions: if transition.defers() {
+                    Vec::new()
+                } else {
+                    actions(&transition.actions, depth)
+                },
+                argument,
+                internal: transition.internal,
+                deferred: transition.defers(),
+                target: variant(variants, transition.target).constructor(),
+            });
         };
-        for event in matching {
-            let dispatch_entry = find_or_add(
-                &mut dispatch_entries,
-                &mut methods,
-                transition.source,
-                event.name,
-                Some(event.alias.clone()),
-            );
-            dispatch_entry.add(transition, argument, depth);
+        match transition.trigger {
+            Trigger::Anonymous => add(reserved::EVENT, "event"),
+            Trigger::Named(path) => add(event_name(path), "payload"),
+            Trigger::Any => {
+                for path in &diagram.events {
+                    add(event_name(path), "event");
+                }
+            }
         }
     }
-    dispatch_entries
-}
-
-/// Returns the entry for the state and event, which is added if there is none yet.
-fn find_or_add<'a, 'src>(
-    dispatch_entries: &'a mut Vec<DispatchEntry<'src>>,
-    methods: &mut Scope,
-    state: &'src str,
-    event: &'src str,
-    payload: Option<String>,
-) -> &'a mut DispatchEntry<'src> {
-    let index = dispatch_entries
-        .iter()
-        .position(|dispatch_entry| dispatch_entry.state == state && dispatch_entry.event == event);
-    let index = index.unwrap_or_else(|| {
-        dispatch_entries.push(DispatchEntry {
-            method: methods.allocate(dispatch_method(state, event)),
-            state,
-            event,
-            payload,
-            transitions: Vec::new(),
-            unreachable: Vec::new(),
-            can_reject: true,
-        });
-        dispatch_entries.len() - 1
-    });
-    &mut dispatch_entries[index]
-}
-
-impl<'src> DispatchEntry<'src> {
-    fn add(&mut self, transition: &model::Transition<'src>, argument: &'static str, depth: usize) {
-        if !self.can_reject {
-            self.unreachable.push(transition.to_string());
-            return;
+    for entry in &mut entries {
+        if variant(variants, &entry.source).composite.is_some() {
+            entry.source.push_str("(_)");
         }
-        self.can_reject = transition.guard.is_some();
-
-        let (actions, reaction) = if transition.defers() {
-            (Vec::new(), "DEFERRED")
-        } else {
-            (resolve_all(&transition.actions, depth), "HANDLED")
-        };
-        self.transitions.push(Transition {
-            diagram_line: transition.to_string(),
-            condition: transition.guard.as_ref().map(|guard| {
-                format_guard(guard, &|path| {
-                    let path = resolve_function(path, depth);
-                    format!("callback::guard({path}, context, {argument}, queue, flags)")
-                })
-            }),
-            actions,
-            argument,
-            internal: transition.internal,
-            target: transition.target,
-            reaction,
-        });
     }
+    entries
 }
 
-fn behaviors(behaviors: &[model::Behavior], depth: usize) -> Vec<Behavior> {
-    let behaviors = behaviors.iter().map(|behavior| Behavior {
-        condition: behavior.guard.as_ref().map(|guard| {
-            format_guard(guard, &|path| {
-                let path = resolve_function(path, depth);
-                format!("callback::StateGuard::test({path}, context, event, flags)")
-            })
-        }),
-        actions: resolve_all(&behavior.actions, depth),
-    });
-    behaviors.collect()
+fn condition(guard: &plantstate_puml::Guard, argument: &str, depth: usize) -> String {
+    format_guard(guard, &|path| {
+        let path = resolve_function(path, depth);
+        format!("guard({path}, {argument}, frame)")
+    })
 }
 
-fn resolve_all(paths: &[&str], depth: usize) -> Vec<String> {
+fn actions(paths: &[&str], depth: usize) -> Vec<String> {
     paths
         .iter()
         .map(|path| resolve_function(path, depth))

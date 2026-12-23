@@ -2,11 +2,11 @@
 
 use std::cell::Cell;
 
-use plantstate::{Outcome, StateMachine};
+use plantstate::Outcome;
 
 use crate::player::*;
 use crate::support::*;
-use simple_internal_functors::{InEmpty, InOpen, InPaused, InPlaying, InStopped};
+use simple_internal_functors::flags::{InEmpty, InOpen, InPaused, InPlaying, InStopped};
 
 plantstate::include_machine!(SimpleInternalFunctors);
 
@@ -25,7 +25,7 @@ struct SimpleInternalFunctors {
     empty_internal_guard: Cell<u32>,
 }
 
-fail_on_unhandled!(SimpleInternalFunctors);
+fail_on_unhandled!(SimpleInternalFunctors, simple_internal_functors);
 count_states!(SimpleInternalFunctors: empty, open, stopped, playing, paused);
 empty_actions!(
     open_drawer,
@@ -36,11 +36,7 @@ empty_actions!(
     stop_and_open,
 );
 
-fn start_playback(
-    player: &mut SimpleInternalFunctors,
-    _: &Play,
-    _: &mut SimpleInternalFunctorsQueue,
-) {
+fn start_playback(player: &mut SimpleInternalFunctors, _: &Play) {
     player.start_playback += 1;
 }
 
@@ -49,19 +45,11 @@ fn can_close_drawer(player: &SimpleInternalFunctors, _: &OpenClose) -> bool {
     true
 }
 
-fn internal_action(
-    player: &mut SimpleInternalFunctors,
-    _: &InternalEvent,
-    _: &mut SimpleInternalFunctorsQueue,
-) {
+fn internal_action(player: &mut SimpleInternalFunctors, _: &InternalEvent) {
     player.internal_action += 1;
 }
 
-fn internal_action_fct(
-    player: &mut SimpleInternalFunctors,
-    _: &InternalEvent,
-    _: &mut SimpleInternalFunctorsQueue,
-) {
+fn internal_action_fct(player: &mut SimpleInternalFunctors, _: &InternalEvent) {
     player.empty_internal_action += 1;
 }
 
@@ -82,7 +70,7 @@ fn internal_guard2(player: &SimpleInternalFunctors, _: &InternalEvent) -> bool {
 
 #[test]
 fn simple_internal_functors_test() {
-    let mut p = StateMachine::new(SimpleInternalFunctors::default());
+    let mut p = simple_internal_functors::Machine::new(SimpleInternalFunctors::default());
     assert_eq!(p.entered.empty, 1);
 
     // internal events

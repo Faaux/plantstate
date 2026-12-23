@@ -1,10 +1,10 @@
 //! SimpleEuml.cpp and SimpleEuml2.cpp
 
-use plantstate::{Outcome, StateMachine};
+use plantstate::Outcome;
 
 use crate::player::*;
 use crate::support::*;
-use simple_euml::{InEmpty, InOpen, InPaused, InPlaying, InStopped};
+use simple_euml::flags::{InEmpty, InOpen, InPaused, InPlaying, InStopped};
 
 plantstate::include_machine!(SimpleEuml);
 
@@ -17,24 +17,24 @@ struct SimpleEuml {
     test_fct: u32,
 }
 
-fail_on_unhandled!(SimpleEuml);
+fail_on_unhandled!(SimpleEuml, simple_euml);
 count_states!(SimpleEuml: empty, open, stopped, playing, paused);
 
-fn start_playback(player: &mut SimpleEuml, _: &Play, _: &mut SimpleEumlQueue) {
+fn start_playback(player: &mut SimpleEuml, _: &Play) {
     player.start_playback += 1;
 }
 
-fn test_fct(player: &mut SimpleEuml, _: &Play, _: &mut SimpleEumlQueue) {
+fn test_fct(player: &mut SimpleEuml, _: &Play) {
     player.test_fct += 1;
 }
 
 /// An action, despite its name.
-fn can_close_drawer(player: &mut SimpleEuml, _: &OpenClose, _: &mut SimpleEumlQueue) {
+fn can_close_drawer(player: &mut SimpleEuml, _: &OpenClose) {
     player.can_close_drawer += 1;
 }
 
-fn process_play(_: &mut SimpleEuml, _: &CdDetected, queue: &mut SimpleEumlQueue) {
-    queue.post(Play);
+fn process_play(_: &mut SimpleEuml, _: &CdDetected, cb: &mut simple_euml::CallbackContext<'_>) {
+    cb.post(Play);
 }
 
 fn is_cd(_: &SimpleEuml, event: &CdDetected) -> bool {
@@ -43,7 +43,7 @@ fn is_cd(_: &SimpleEuml, event: &CdDetected) -> bool {
 
 #[test]
 fn simple_euml_test() {
-    let mut p = StateMachine::new(SimpleEuml::default());
+    let mut p = simple_euml::Machine::new(SimpleEuml::default());
     assert_eq!(p.entered.empty, 1);
 
     p.process_event(OpenClose);

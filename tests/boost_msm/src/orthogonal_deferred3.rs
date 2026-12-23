@@ -2,11 +2,11 @@
 
 use std::cell::Cell;
 
-use plantstate::{Outcome, StateMachine};
+use plantstate::Outcome;
 
 use crate::player::*;
 use crate::support::*;
-use orthogonal_deferred3::{
+use orthogonal_deferred3::flags::{
     CDLoaded, FirstSongPlaying, InAllOk, InEmpty, InErrorMode, InErrorTerminate, InOpen, InPaused,
     InPlaying, InSong1, InSong2, InSong3, InStopped, PlayingPaused,
 };
@@ -27,7 +27,7 @@ struct OrthogonalDeferred3 {
     start_prev_song_guard: Cell<u32>,
 }
 
-fail_on_unhandled!(OrthogonalDeferred3);
+fail_on_unhandled!(OrthogonalDeferred3, orthogonal_deferred3);
 count_states!(
     OrthogonalDeferred3: empty, open, stopped, playing, paused, song1, song2, song3, all_ok,
     error_mode, error_terminate,
@@ -44,7 +44,7 @@ empty_actions!(
     report_end_error,
 );
 
-fn start_playback(player: &mut OrthogonalDeferred3, _: &Play, _: &mut OrthogonalDeferred3Queue) {
+fn start_playback(player: &mut OrthogonalDeferred3, _: &Play) {
     player.start_playback += 1;
 }
 
@@ -53,11 +53,7 @@ fn can_close_drawer(player: &OrthogonalDeferred3, _: &OpenClose) -> bool {
     true
 }
 
-fn start_next_song(
-    player: &mut OrthogonalDeferred3,
-    _: &NextSong,
-    _: &mut OrthogonalDeferred3Queue,
-) {
+fn start_next_song(player: &mut OrthogonalDeferred3, _: &NextSong) {
     player.start_next_song += 1;
 }
 
@@ -66,13 +62,13 @@ fn start_prev_song_guard(player: &OrthogonalDeferred3, _: &PreviousSong) -> bool
     true
 }
 
-fn is_play_event(_: &OrthogonalDeferred3, event: &OrthogonalDeferred3Event) -> bool {
-    matches!(event, OrthogonalDeferred3Event::Play(_))
+fn is_play_event(_: &OrthogonalDeferred3, event: &orthogonal_deferred3::Event) -> bool {
+    matches!(event, orthogonal_deferred3::Event::Play(_))
 }
 
 #[test]
 fn orthogonal_deferred3_test() {
-    let mut p = StateMachine::new(OrthogonalDeferred3::default());
+    let mut p = orthogonal_deferred3::Machine::new(OrthogonalDeferred3::default());
 
     // Deferred in Empty and Open, will only be handled after `CdDetected`.
     assert_eq!(p.process_event(Play), Outcome::Deferred);

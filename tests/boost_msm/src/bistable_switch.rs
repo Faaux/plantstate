@@ -1,7 +1,5 @@
 //! TestConstructorMovableOnlyTypes.cpp
 
-use plantstate::StateMachine;
-
 use crate::support::*;
 
 plantstate::include_machine!(BistableSwitch);
@@ -26,20 +24,20 @@ impl BistableSwitch {
     }
 }
 
-fail_on_unhandled!(BistableSwitch);
+fail_on_unhandled!(BistableSwitch, bistable_switch);
 
-fn turn_on(switch: &mut BistableSwitch, _: &Toggle, _: &mut BistableSwitchQueue) {
+fn turn_on(switch: &mut BistableSwitch, _: &Toggle) {
     switch.bulb.current = 11;
 }
 
-fn turn_off(switch: &mut BistableSwitch, _: &Toggle, _: &mut BistableSwitchQueue) {
+fn turn_off(switch: &mut BistableSwitch, _: &Toggle) {
     switch.bulb.current = 9;
 }
 
 #[test]
 fn test_constructor_movable_only_types() {
     let bulb = Box::new(Lightbulb { current: 3 });
-    let mut bs = StateMachine::new(BistableSwitch::new(bulb, 5));
+    let mut bs = bistable_switch::Machine::new(BistableSwitch::new(bulb, 5));
     assert_eq!(bs.bulb.current, 10);
 
     bs.process_event(Toggle);

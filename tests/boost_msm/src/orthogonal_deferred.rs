@@ -2,11 +2,11 @@
 
 use std::cell::Cell;
 
-use plantstate::{Outcome, StateMachine};
+use plantstate::Outcome;
 
 use crate::player::*;
 use crate::support::*;
-use orthogonal_deferred::{
+use orthogonal_deferred::flags::{
     CDLoaded, FirstSongPlaying, InAllOk, InEmpty, InErrorMode, InErrorTerminate, InOpen, InPaused,
     InPlaying, InSong1, InSong2, InSong3, InStopped, PlayingPaused,
 };
@@ -27,7 +27,7 @@ struct OrthogonalDeferred {
     start_prev_song_guard: Cell<u32>,
 }
 
-fail_on_unhandled!(OrthogonalDeferred);
+fail_on_unhandled!(OrthogonalDeferred, orthogonal_deferred);
 count_states!(
     OrthogonalDeferred: empty, open, stopped, playing, paused, song1, song2, song3, all_ok,
     error_mode, error_terminate,
@@ -44,7 +44,7 @@ empty_actions!(
     report_end_error,
 );
 
-fn start_playback(player: &mut OrthogonalDeferred, _: &Play, _: &mut OrthogonalDeferredQueue) {
+fn start_playback(player: &mut OrthogonalDeferred, _: &Play) {
     player.start_playback += 1;
 }
 
@@ -53,7 +53,7 @@ fn can_close_drawer(player: &OrthogonalDeferred, _: &OpenClose) -> bool {
     true
 }
 
-fn start_next_song(player: &mut OrthogonalDeferred, _: &NextSong, _: &mut OrthogonalDeferredQueue) {
+fn start_next_song(player: &mut OrthogonalDeferred, _: &NextSong) {
     player.start_next_song += 1;
 }
 
@@ -64,7 +64,7 @@ fn start_prev_song_guard(player: &OrthogonalDeferred, _: &PreviousSong) -> bool 
 
 #[test]
 fn orthogonal_deferred_test() {
-    let mut p = StateMachine::new(OrthogonalDeferred::default());
+    let mut p = orthogonal_deferred::Machine::new(OrthogonalDeferred::default());
 
     // Deferred in Empty and Open, will only be handled after `CdDetected`.
     assert_eq!(p.process_event(Play), Outcome::Deferred);

@@ -1,9 +1,7 @@
 //! Test2RegionsAnonymous.cpp
 
-use plantstate::StateMachine;
-
 use crate::support::*;
-use two_regions_anonymous::{InState1, InState1b, InState3};
+use two_regions_anonymous::flags::{InState1, InState1b, InState3};
 
 plantstate::include_machine!(TwoRegionsAnonymous);
 
@@ -15,7 +13,7 @@ struct TwoRegionsAnonymous {
     exited: StateCounters,
 }
 
-fail_on_unhandled!(TwoRegionsAnonymous);
+fail_on_unhandled!(TwoRegionsAnonymous, two_regions_anonymous);
 count_states!(TwoRegionsAnonymous: state1, state2, state3, state1b, state2b);
 
 fn always_true(_: &TwoRegionsAnonymous, _: &Event1) -> bool {
@@ -28,7 +26,7 @@ fn always_false(_: &TwoRegionsAnonymous, _: &Event1) -> bool {
 
 #[test]
 fn test_2_regions_anonymous() {
-    let mut p = StateMachine::new(TwoRegionsAnonymous::default());
+    let mut p = two_regions_anonymous::Machine::new(TwoRegionsAnonymous::default());
     assert!(p.is_flag_set::<InState1>());
     assert!(p.is_flag_set::<InState1b>());
 

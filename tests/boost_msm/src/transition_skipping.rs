@@ -2,10 +2,8 @@
 
 use std::cell::Cell;
 
-use plantstate::StateMachine;
-
 use crate::support::*;
-use transition_skipping::{InOther1, InOther2};
+use transition_skipping::flags::{InOther1, InOther2};
 
 plantstate::include_machine!(TransitionSkipping);
 
@@ -19,10 +17,10 @@ struct TransitionSkipping {
     guard_false: Cell<u32>,
 }
 
-fail_on_unhandled!(TransitionSkipping);
+fail_on_unhandled!(TransitionSkipping, transition_skipping);
 count_states!(TransitionSkipping: nested, other1, other2, other3, other4);
 
-fn guard_true(context: &TransitionSkipping, _: &TransitionSkippingEvent) -> bool {
+fn guard_true(context: &TransitionSkipping, _: &transition_skipping::Event) -> bool {
     context.guard_true.update(|count| count + 1);
     true
 }
@@ -34,7 +32,7 @@ fn guard_false<E>(context: &TransitionSkipping, _: &E) -> bool {
 
 #[test]
 fn transition_skipping_test() {
-    let mut msm = StateMachine::new(TransitionSkipping::default());
+    let mut msm = transition_skipping::Machine::new(TransitionSkipping::default());
     assert_eq!(msm.guard_true.get(), 1);
     assert_eq!(msm.guard_false.get(), 2);
     assert_eq!(msm.exited.nested, 1);

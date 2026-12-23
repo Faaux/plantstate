@@ -3,8 +3,6 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use plantstate::StateMachine;
-
 use crate::support::*;
 
 plantstate::include_machine!(Constructor);
@@ -15,9 +13,9 @@ struct Constructor {
     some_int: i32,
 }
 
-fail_on_unhandled!(Constructor);
+fail_on_unhandled!(Constructor, constructor);
 
-fn change_context(context: &mut Constructor, _: &ConstructorEvent, _: &mut ConstructorQueue) {
+fn change_context(context: &mut Constructor, _: &constructor::Event) {
     context.external.set(20);
 }
 
@@ -35,6 +33,6 @@ fn constructor_test() {
     external.set(10);
     assert_eq!(context.external.get(), 10);
 
-    let p = StateMachine::new(context);
+    let p = constructor::Machine::new(context);
     assert_eq!(p.external.get(), 20);
 }
