@@ -25,6 +25,9 @@
     --
     [*] -> Api
     state Api {
-        [*] -> Payloads
+        [*] -> User
+        state User {
+            [*] -> Payloads
+        }
     }
 @enduml

@@ -149,13 +149,13 @@ mod tests {
         );
         assert_eq!(code.matches("/// A -> A : -* / refuse").count(), 1);
         assert_eq!(
-            code.matches("action(super::refuse, event, frame)").count(),
+            code.matches("action(user::refuse, event, frame)").count(),
             1
         );
         assert_eq!(code.matches("Reaction::rejected()").count(), 1);
         let positions = [
             "(Self::A, Event::Stop(payload))",
-            "&& (guard(super::g, event, frame) || guard(super::h, event, frame))",
+            "&& (guard(user::g, event, frame) || guard(user::h, event, frame))",
             "(Self::A, Event::Go(payload))",
             "(Self::A, _) if !::core::matches!(event, Event::NoEvent) => Reaction::rejected()",
         ]
@@ -167,7 +167,7 @@ mod tests {
     fn wildcard_is_unreachable_when_all_named_events_are_covered() {
         let code = render_body("[*] -> A\nA -> B : E\nA -> B : F\nA -> C : * [g]");
         assert_eq!(code.matches("/// Never taken: A -> C : * [g]").count(), 1);
-        assert!(!code.contains("guard(super::g"));
+        assert!(!code.contains("guard(user::g"));
         assert!(!code.contains("Reaction::rejected()"));
     }
 
@@ -197,7 +197,7 @@ mod tests {
         let code = render_body("[*] -> A\nA -> B : / a [g]\nA -> A : *\nB -> A : E");
 
         assert!(
-            code.contains("if guard(super::g, event, frame) =>"),
+            code.contains("if guard(user::g, event, frame) =>"),
             "{code}"
         );
         let start = code.find("(Self::A, Event::NoEvent)").unwrap();
@@ -210,7 +210,7 @@ mod tests {
 
     #[test]
     fn renders_guards() {
-        let call = |path: &str| format!("guard(super::{path}, payload, frame)");
+        let call = |path: &str| format!("guard(user::{path}, payload, frame)");
         let (a, b, c) = (call("a"), call("m::b"), call("c"));
         for (guard, expected) in [
             ("a", a.clone()),
