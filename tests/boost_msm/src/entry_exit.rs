@@ -1,9 +1,7 @@
 //! Backmp11EntryExit.cpp and Entries.cpp, only the default entry and exit of the submachine
 
-use plantstate::StateMachine;
-
 use crate::support::*;
-use entry_exit::{InState0, InSubmachine, InSubstate0, InSubstate1};
+use entry_exit::flags::{InState0, InSubmachine, InSubstate0, InSubstate1};
 
 plantstate::include_machine!(EntryExit);
 
@@ -16,12 +14,12 @@ struct EntryExit {
     exited: StateCounters,
 }
 
-fail_on_unhandled!(EntryExit);
+fail_on_unhandled!(EntryExit, entry_exit);
 count_states!(EntryExit: state0, submachine, substate0, substate1);
 
 #[test]
 fn backmp11_entry_exit_test() {
-    let mut p = StateMachine::new(EntryExit::default());
+    let mut p = entry_exit::Machine::new(EntryExit::default());
     assert!(p.is_flag_set::<InState0>());
     assert_eq!(p.entered.state0, 1);
 

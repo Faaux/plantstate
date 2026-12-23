@@ -1,10 +1,10 @@
 //! CompositeEuml.cpp
 
-use plantstate::{Outcome, StateMachine};
+use plantstate::Outcome;
 
 use crate::player::*;
 use crate::support::*;
-use composite_euml::{
+use composite_euml::flags::{
     InEmpty, InOpen, InPaused, InPlaying, InRegion2State1, InSong1, InSong2, InSong3, InStopped,
 };
 
@@ -23,39 +23,43 @@ struct CompositeEuml {
     start_prev_song_guard: u32,
 }
 
-fail_on_unhandled!(CompositeEuml);
+fail_on_unhandled!(CompositeEuml, composite_euml);
 count_states!(
     CompositeEuml: empty, open, stopped, playing, paused, song1, song2, song3, region2_state1,
     region2_state2,
 );
 
-fn start_playback(player: &mut CompositeEuml, _: &Play, _: &mut CompositeEumlQueue) {
+fn start_playback(player: &mut CompositeEuml, _: &Play) {
     player.start_playback += 1;
 }
 
-fn test_fct(player: &mut CompositeEuml, _: &Play, _: &mut CompositeEumlQueue) {
+fn test_fct(player: &mut CompositeEuml, _: &Play) {
     player.test_fct += 1;
 }
 
 /// An action, despite its name.
-fn can_close_drawer(player: &mut CompositeEuml, _: &OpenClose, _: &mut CompositeEumlQueue) {
+fn can_close_drawer(player: &mut CompositeEuml, _: &OpenClose) {
     player.can_close_drawer += 1;
 }
 
-fn process_play(_: &mut CompositeEuml, _: &CdDetected, queue: &mut CompositeEumlQueue) {
-    queue.post(Play);
+fn process_play(
+    _: &mut CompositeEuml,
+    _: &CdDetected,
+    cb: &mut composite_euml::CallbackContext<'_>,
+) {
+    cb.post(Play);
 }
 
 fn is_cd(_: &CompositeEuml, event: &CdDetected) -> bool {
     event.disk_type == DiskType::Cd
 }
 
-fn start_next_song(player: &mut CompositeEuml, _: &NextSong, _: &mut CompositeEumlQueue) {
+fn start_next_song(player: &mut CompositeEuml, _: &NextSong) {
     player.start_next_song += 1;
 }
 
 /// An action, despite its name.
-fn start_prev_song_guard(player: &mut CompositeEuml, _: &PreviousSong, _: &mut CompositeEumlQueue) {
+fn start_prev_song_guard(player: &mut CompositeEuml, _: &PreviousSong) {
     player.start_prev_song_guard += 1;
 }
 
@@ -65,7 +69,7 @@ fn always_true(_: &CompositeEuml, _: &PreviousSong) -> bool {
 
 #[test]
 fn composite_euml_test() {
-    let mut p = StateMachine::new(CompositeEuml::default());
+    let mut p = composite_euml::Machine::new(CompositeEuml::default());
     assert_eq!(p.entered.empty, 1);
 
     p.process_event(OpenClose);

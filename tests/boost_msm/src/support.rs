@@ -12,13 +12,13 @@ macro_rules! count_states {
         }
 
         mod enter {
-            $(pub fn $state<E, Q>(context: &mut super::$Context, _event: &E, _queue: &mut Q) {
+            $(pub fn $state(context: &mut super::$Context) {
                 context.entered.$state += 1;
             })+
         }
 
         mod exit {
-            $(pub fn $state<E, Q>(context: &mut super::$Context, _event: &E, _queue: &mut Q) {
+            $(pub fn $state(context: &mut super::$Context) {
                 context.exited.$state += 1;
             })+
         }
@@ -28,18 +28,18 @@ macro_rules! count_states {
 /// Defines actions which do nothing, like their counterparts in Boost.
 macro_rules! empty_actions {
     ($($action:ident),+ $(,)?) => {
-        $(fn $action<C, E, Q>(_context: &mut C, _event: &E, _queue: &mut Q) {})+
+        $(fn $action<C>(_context: &mut C) {})+
     };
 }
 
 /// An unhandled event fails the test, like `no_transition` in Boost.
 macro_rules! fail_on_unhandled {
-    ($Context:ident) => {
-        impl plantstate::Hooks for $Context {
+    ($Context:ident, $module:ident) => {
+        impl plantstate::Hooks<$module::Root> for $Context {
             fn on_unhandled(
                 &mut self,
-                _event: &Self::Event,
-                _queue: &mut plantstate::Queue<Self::Event>,
+                _event: &$module::Event,
+                _cb: &mut $module::CallbackContext<'_>,
             ) {
                 panic!("unhandled event");
             }

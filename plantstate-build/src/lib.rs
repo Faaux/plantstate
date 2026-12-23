@@ -14,7 +14,7 @@
 //!
 //! | Crate | What it does | In `Cargo.toml` |
 //! |---|---|---|
-//! | [`plantstate`] | Runtime for the generated code: `StateMachine`, `Queue`, `Outcome`, `Hooks` | `[dependencies]` |
+//! | [`plantstate`] | Runtime for the generated code: `RootMachine`, `CallbackContext`, `Outcome`, `Hooks` | `[dependencies]` |
 //! | [`plantstate-build`] | Finds the diagrams and generates the code, from `build.rs` | `[build-dependencies]` |
 //! | [`plantstate-puml`] | Parses the diagrams, for `plantstate-build` | Only to parse diagrams yourself |
 //!
@@ -28,7 +28,7 @@
 //!
 //! 1. **Parse** the file into a syntax tree, see [`plantstate_puml`].
 //! 2. **Transform** the syntax tree into a `model` of what the diagram means.
-//! 3. **Validate** the model.
+//! 3. **Validate** the model and its Rust namespaces.
 //! 4. **Resolve names** and paths for the generated Rust.
 //! 5. **Output** the code from the resolved diagram.
 
@@ -91,12 +91,12 @@ fn generate_diagram(path: &Path, names: &mut HashSet<String>) -> Result<(), Gene
 
     let syntax_tree = plantstate_puml::parse(&source)?;
     let diagram = transform::transform(&syntax_tree);
-    validate::validate(&diagram)?;
+    let scopes = validate::validate(&diagram)?;
     if !names.insert(diagram.name.into()) {
         return Err(GenerationError::DuplicateDiagram(diagram.name.into()));
     }
-    let resolved = names::resolve(&diagram)?;
-    output::write(diagram.name, &output::render(&resolved))?;
+    let resolved = names::Diagram::new(&diagram, scopes);
+    output::write(&resolved)?;
 
     Ok(())
 }

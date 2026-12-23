@@ -1,32 +1,36 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use plantstate::{Flags, Hooks, Machine, Outcome, StateMachine};
+use plantstate::{Hooks, Outcome};
 
 plantstate::include_machine!(Coordinator);
 
 struct Coordinator(Rc<RefCell<Vec<String>>>);
-impl Hooks for Coordinator {}
+impl Hooks<coordinator::Root> for Coordinator {}
 
 struct StartSession;
 struct Work;
 struct EndSession;
 
-fn session_active(_: &Coordinator, machine: Machine<'_, Coordinator>) -> bool {
-    machine.is_flag_set::<coordinator::SessionActive>()
+fn session_active(_: &Coordinator, machine: coordinator::CallbackContext<'_>) -> bool {
+    machine.is_flag_set::<coordinator::flags::SessionActive>()
 }
 
-fn started(_: &Coordinator, _: &StartSession, machine: Machine<'_, Coordinator>) -> bool {
-    machine.is_flag_set::<coordinator::Ready>()
+fn started(_: &Coordinator, _: &StartSession, machine: coordinator::CallbackContext<'_>) -> bool {
+    machine.is_flag_set::<coordinator::flags::Ready>()
 }
 
-fn in_session(_: &Coordinator, _: &CoordinatorEvent, flags: Flags<'_, Coordinator>) -> bool {
-    flags.is_flag_set::<coordinator::SessionActive>()
+fn in_session(
+    _: &Coordinator,
+    _: &coordinator::Event,
+    flags: coordinator::CallbackContext<'_>,
+) -> bool {
+    flags.is_flag_set::<coordinator::flags::SessionActive>()
 }
 
 macro_rules! snapshot {
     ($view:ident) => {{
-        use coordinator::*;
+        use coordinator::flags::*;
         let active = [
             ("Idle", $view.is_flag_set::<Idle>()),
             ("Session", $view.is_flag_set::<SessionActive>()),
@@ -44,23 +48,18 @@ macro_rules! snapshot {
     }};
 }
 
-fn record(
-    c: &mut Coordinator,
-    _: &CoordinatorEvent,
-    _: &mut CoordinatorQueue,
-    flags: Flags<'_, Coordinator>,
-) {
-    c.0.borrow_mut().push(snapshot!(flags));
+fn record(c: &mut Coordinator, _: &coordinator::Event, cb: &mut coordinator::CallbackContext<'_>) {
+    c.0.borrow_mut().push(snapshot!(cb));
 }
 
-fn transition(c: &mut Coordinator, machine: Machine<'_, Coordinator>) {
+fn transition(c: &mut Coordinator, machine: &mut coordinator::CallbackContext<'_>) {
     c.0.borrow_mut().push(snapshot!(machine));
 }
 
 #[test]
 fn initial_entry_and_drop_follow_region_order() {
     let log = Rc::default();
-    let sm = StateMachine::new(Coordinator(Rc::clone(&log)));
+    let sm = coordinator::Machine::new(Coordinator(Rc::clone(&log)));
     assert_eq!(log.take(), ["Idle Offline", "Idle Paused Offline"]);
     drop(sm);
     assert_eq!(log.take(), ["Idle Paused Offline", "Idle Offline"]);
@@ -69,11 +68,11 @@ fn initial_entry_and_drop_follow_region_order() {
 #[test]
 fn callbacks_see_the_active_states_at_each_step() {
     let log = Rc::default();
-    let mut sm = StateMachine::new(Coordinator(Rc::clone(&log)));
+    let mut sm = coordinator::Machine::new(Coordinator(Rc::clone(&log)));
     log.take();
 
     assert_eq!(sm.process_event(StartSession), Outcome::Handled);
-    assert!(sm.is_flag_set::<coordinator::Enabled>());
+    assert!(sm.is_flag_set::<coordinator::flags::Enabled>());
     assert_eq!(
         log.take(),
         [
@@ -87,12 +86,12 @@ fn callbacks_see_the_active_states_at_each_step() {
     );
 
     assert_eq!(sm.process_event(Work), Outcome::Handled);
-    assert!(sm.is_flag_set::<coordinator::Enabled>());
+    assert!(sm.is_flag_set::<coordinator::flags::Enabled>());
     assert_eq!(log.take(), ["Session Enabled"]);
 
     assert_eq!(sm.process_event(EndSession), Outcome::Handled);
-    assert!(sm.is_flag_set::<coordinator::Paused>());
-    assert!(!sm.is_flag_set::<coordinator::SessionActive>());
+    assert!(sm.is_flag_set::<coordinator::flags::Paused>());
+    assert!(!sm.is_flag_set::<coordinator::flags::SessionActive>());
     assert_eq!(
         log.take(),
         [

@@ -1,15 +1,19 @@
-::plantstate::trace::transition({{string_literal diagram_line}});
-{{#unless internal}}
-self.exit(context, event, queue, flags);
-{{/unless}}
+{{!-- Context: names::view::Transition from Entry.transitions. Inside `actions`,
+      `this` is the callback path and `../argument` selects `event` or `payload`. --}}
+trace_transition({{string_literal line}});
+{{#if deferred}}
+Reaction::deferred()
+{{else if internal}}
 {{#each actions}}
-callback::action({{this}}, context, {{../argument}}, queue, flags);
+action({{this}}, {{../argument}}, frame);
 {{/each}}
-{{#unless internal}}
-*self = Self::{{target}}(states::{{target}}::enter(context, event, queue, flags));
-{{/unless}}
-{{#if condition}}
-return ::plantstate::Reaction::{{reaction}};
+Reaction::handled()
+{{else if actions}}
+self.transition_with(Self::{{target}}, event, frame, |frame| {
+    {{#each actions}}
+    action({{this}}, {{../argument}}, frame);
+    {{/each}}
+})
 {{else}}
-::plantstate::Reaction::{{reaction}}
+self.transition(Self::{{target}}, event, frame)
 {{/if}}

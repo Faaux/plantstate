@@ -1,9 +1,9 @@
 //! Example for `plantstate`, the diagram is in `machines/player.puml`.
 
-use plantstate::{Hooks, Outcome, StateMachine};
+use plantstate::{Hooks, Outcome};
 use tracing_subscriber::EnvFilter;
 
-// Brings in `PlayerEvent`, `PlayerQueue`, `PlayerMachine` and `mod player`.
+// Generates the `player` module.
 plantstate::include_machine!(Player);
 
 // --- Context -------------------------------------------------------------------------------------
@@ -14,8 +14,8 @@ struct Player {
     demo: bool,
 }
 
-impl Hooks for Player {
-    fn on_unhandled(&mut self, _event: &PlayerEvent, _queue: &mut PlayerQueue) {
+impl Hooks<player::Root> for Player {
+    fn on_unhandled(&mut self, _event: &player::Event, _cb: &mut player::CallbackContext<'_>) {
         eprintln!("unhandled event");
     }
 }
@@ -45,35 +45,35 @@ fn is_demo(player: &Player, _event: &Play) -> bool {
 
 // --- Actions -------------------------------------------------------------------------------------
 
-fn start_motor(_player: &mut Player, _event: &Play, _queue: &mut PlayerQueue) {}
+fn start_motor(_player: &mut Player) {}
 
-fn stop_motor(_player: &mut Player, _event: &Stop, _queue: &mut PlayerQueue) {}
+fn stop_motor(_player: &mut Player) {}
 
 mod actions {
     use super::*;
 
-    pub fn skip(player: &mut Player, event: &Next, _queue: &mut PlayerQueue) {
+    pub fn skip(player: &mut Player, event: &Next) {
         player.skipped += event.count;
     }
 
-    pub fn stop_player(_player: &mut Player, event: &Fault, queue: &mut PlayerQueue) {
+    pub fn stop_player(_player: &mut Player, event: &Fault, cb: &mut player::CallbackContext<'_>) {
         eprintln!("fault {}", event.code);
-        queue.post(Stop);
+        cb.post(Stop);
     }
 
     // Works with any event.
-    pub fn log<E>(_player: &mut Player, _event: &E, _queue: &mut PlayerQueue) {}
+    pub fn log<E>(_player: &mut Player, _event: &E) {}
 }
 
 // --- Entry and exit ------------------------------------------------------------------------------
 
-fn dim_display(_player: &mut Player, event: &PlayerEvent, _queue: &mut PlayerQueue) {
-    if let PlayerEvent::Pause(_) = event {
+fn dim_display(_player: &mut Player, event: &player::Event) {
+    if let player::Event::Pause(_) = event {
         println!("paused by the user");
     }
 }
 
-fn light_display(_player: &mut Player, _event: &PlayerEvent, _queue: &mut PlayerQueue) {}
+fn light_display(_player: &mut Player) {}
 
 // --- Usage ---------------------------------------------------------------------------------------
 
@@ -83,7 +83,7 @@ fn main() {
         .with_env_filter(EnvFilter::from_default_env())
         .init();
 
-    let mut player = StateMachine::new(Player {
+    let mut player = player::Machine::new(Player {
         disc: None,
         skipped: 0,
         demo: false,
@@ -93,7 +93,7 @@ fn main() {
     // The context is reachable directly.
     player.disc = Some("Abbey Road".into());
     assert_eq!(player.process_event(Play), Outcome::Handled);
-    assert!(player.is_flag_set::<player::DiscLoaded>());
+    assert!(player.is_flag_set::<player::flags::DiscLoaded>());
 
     // Deferred while paused, handled as soon as we are playing again.
     player.process_event(Pause);
@@ -103,7 +103,7 @@ fn main() {
 
     // `stop_player` posts `Stop`, which is processed before `process_event` returns.
     player.process_event(Fault { code: 7 });
-    assert!(!player.is_flag_set::<player::DiscLoaded>());
+    assert!(!player.is_flag_set::<player::flags::DiscLoaded>());
 
     // Only `Playing` knows about `Mute`, so this calls `on_unhandled`.
     assert_eq!(player.process_event(Mute), Outcome::Unhandled);
@@ -146,8 +146,8 @@ mod tests {
         String::from_utf8(log.0.lock().unwrap().clone()).unwrap()
     }
 
-    fn player() -> StateMachine<Player> {
-        StateMachine::new(Player {
+    fn player() -> player::Machine {
+        player::Machine::new(Player {
             disc: None,
             skipped: 0,
             demo: false,
@@ -199,6 +199,40 @@ mod tests {
             format!("{}: plantstate: unhandled", span("Mute")),
         ];
         assert_eq!(output.lines().collect::<Vec<_>>(), expected);
+    }
+
+    #[test]
+    fn traces_each_state_once_in_lifecycle_order() {
+        let output = log("plantstate=trace", || {
+            let mut player = player();
+            player.demo = true;
+            player.process_event(Play);
+            player.process_event(Pause);
+        });
+        let lifecycle: Vec<_> = output
+            .lines()
+            .filter_map(|line| line.split_once("plantstate: ").map(|(_, message)| message))
+            .filter(|message| message.starts_with("enter ") || message.starts_with("exit "))
+            .collect();
+        assert_eq!(
+            lifecycle,
+            [
+                "enter Player",
+                "enter Stopped",
+                "enter Healthy",
+                "exit Stopped",
+                "enter Playing",
+                "enter FirstTrack",
+                "enter Audible",
+                "exit Audible",
+                "exit FirstTrack",
+                "exit Playing",
+                "enter Paused",
+                "exit Healthy",
+                "exit Paused",
+                "exit Player",
+            ]
+        );
     }
 
     #[test]

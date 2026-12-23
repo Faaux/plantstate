@@ -1,9 +1,9 @@
 //! TestDeferAndMessageQueue2.cpp
 
-use plantstate::{Outcome, StateMachine};
+use plantstate::Outcome;
 
 use crate::support::*;
-use defer_and_message_queue2::InState11;
+use defer_and_message_queue2::flags::InState11;
 
 plantstate::include_machine!(DeferAndMessageQueue2);
 
@@ -19,36 +19,28 @@ struct DeferAndMessageQueue2 {
     expected_action2: u32,
 }
 
-fail_on_unhandled!(DeferAndMessageQueue2);
+fail_on_unhandled!(DeferAndMessageQueue2, defer_and_message_queue2);
 count_states!(DeferAndMessageQueue2: state11, state12, state13);
 
 fn enqueue_action(
     _: &mut DeferAndMessageQueue2,
     _: &Event1,
-    queue: &mut DeferAndMessageQueue2Queue,
+    cb: &mut defer_and_message_queue2::CallbackContext<'_>,
 ) {
-    queue.post(Event2);
+    cb.post(Event2);
 }
 
-fn expected_action(
-    context: &mut DeferAndMessageQueue2,
-    _: &EventD,
-    _: &mut DeferAndMessageQueue2Queue,
-) {
+fn expected_action(context: &mut DeferAndMessageQueue2, _: &EventD) {
     context.expected_action += 1;
 }
 
-fn expected_action2(
-    context: &mut DeferAndMessageQueue2,
-    _: &Event2,
-    _: &mut DeferAndMessageQueue2Queue,
-) {
+fn expected_action2(context: &mut DeferAndMessageQueue2, _: &Event2) {
     context.expected_action2 += 1;
 }
 
 #[test]
 fn test_defer_and_message_queue_2() {
-    let mut p = StateMachine::new(DeferAndMessageQueue2::default());
+    let mut p = defer_and_message_queue2::Machine::new(DeferAndMessageQueue2::default());
 
     assert_eq!(p.process_event(EventD), Outcome::Deferred);
     assert!(p.is_flag_set::<InState11>());

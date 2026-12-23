@@ -1,13 +1,12 @@
+{{!-- Context: Vec<names::view::Behavior> from State.entry or State.exit, in diagram order. --}}
 {{#each this}}
 {{#if condition}}
 if {{condition}} {
-    {{#each actions}}
-    callback::StateAction::run({{this}}, context, event, queue, flags);
-    {{/each}}
-}
-{{else}}
+{{/if}}
 {{#each actions}}
-callback::StateAction::run({{this}}, context, event, queue, flags);
+action({{this}}, event, frame);
 {{/each}}
+{{#if condition}}
+}
 {{/if}}
 {{/each}}

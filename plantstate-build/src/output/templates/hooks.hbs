@@ -1,0 +1,14 @@
+{{!-- Context: names::view::State, either Machine.state or Variant.leaf. --}}
+{{#if flags}}
+const FLAGS: &'static [usize] = &[{{#each flags}}{{this}},{{/each}}];
+{{/if}}
+{{#if entry}}
+fn on_entry(event: &Event, frame: &mut Frame<'_>) {
+    {{> behaviors entry}}
+}
+{{/if}}
+{{#if exit}}
+fn on_exit(event: &Event, frame: &mut Frame<'_>) {
+    {{> behaviors exit}}
+}
+{{/if}}

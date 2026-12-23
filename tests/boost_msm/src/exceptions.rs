@@ -4,10 +4,8 @@ use std::cell::Cell;
 use std::mem::take;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 
-use plantstate::StateMachine;
-
 use crate::support::*;
-use exceptions::{InMyState, InShortState};
+use exceptions::flags::{InMyState, InShortState};
 
 plantstate::include_machine!(Exceptions);
 
@@ -34,7 +32,7 @@ struct Exceptions {
     my_other_state_exits: u32,
 }
 
-fail_on_unhandled!(Exceptions);
+fail_on_unhandled!(Exceptions, exceptions);
 
 /// Tells the panics of this test apart from failed assertions.
 struct Exception;
@@ -65,53 +63,49 @@ fn my_guard(context: &Exceptions, event: &TriggerException) -> bool {
     true
 }
 
-fn my_action(context: &mut Exceptions, event: &TriggerException, _: &mut ExceptionsQueue) {
+fn my_action(context: &mut Exceptions, event: &TriggerException) {
     context.action_calls += 1;
     event.throw_if(ThrowTime::TransitionAction);
 }
 
 // Entry and exit only do something for `TriggerException`, like the overloads in Boost.
 
-fn enter_my_state(context: &mut Exceptions, event: &ExceptionsEvent, _: &mut ExceptionsQueue) {
-    if let ExceptionsEvent::TriggerException(event) = event {
+fn enter_my_state(context: &mut Exceptions, event: &exceptions::Event) {
+    if let exceptions::Event::TriggerException(event) = event {
         context.my_state_entries += 1;
         event.throw_if(ThrowTime::TargetEntryAction);
     }
 }
 
-fn exit_my_state(context: &mut Exceptions, event: &ExceptionsEvent, _: &mut ExceptionsQueue) {
-    if let ExceptionsEvent::TriggerException(event) = event {
+fn exit_my_state(context: &mut Exceptions, event: &exceptions::Event) {
+    if let exceptions::Event::TriggerException(event) = event {
         context.my_state_exits += 1;
         event.throw_if(ThrowTime::SourceExitAction);
     }
 }
 
-fn enter_my_other_state(
-    context: &mut Exceptions,
-    event: &ExceptionsEvent,
-    _: &mut ExceptionsQueue,
-) {
-    if let ExceptionsEvent::TriggerException(event) = event {
+fn enter_my_other_state(context: &mut Exceptions, event: &exceptions::Event) {
+    if let exceptions::Event::TriggerException(event) = event {
         context.my_other_state_entries += 1;
         event.throw_if(ThrowTime::TargetEntryAction);
     }
 }
 
-fn exit_my_other_state(context: &mut Exceptions, event: &ExceptionsEvent, _: &mut ExceptionsQueue) {
-    if let ExceptionsEvent::TriggerException(event) = event {
+fn exit_my_other_state(context: &mut Exceptions, event: &exceptions::Event) {
+    if let exceptions::Event::TriggerException(event) = event {
         context.my_other_state_exits += 1;
         event.throw_if(ThrowTime::SourceExitAction);
     }
 }
 
-fn always_throw(_: &mut Exceptions, _: &ExceptionsEvent, _: &mut ExceptionsQueue) {
+fn always_throw(_: &mut Exceptions, _: &exceptions::Event) {
     throw();
 }
 
 #[test]
 fn external_transition() {
-    let mut test_machine = StateMachine::new(Exceptions::default());
-    let process = |test_machine: &mut StateMachine<Exceptions>, throw_if| {
+    let mut test_machine = exceptions::Machine::new(Exceptions::default());
+    let process = |test_machine: &mut exceptions::Machine, throw_if| {
         throws(|| {
             test_machine.process_event(TriggerException { throw_if });
         })
@@ -144,7 +138,7 @@ fn external_transition() {
 
 #[test]
 fn completion_transition() {
-    let mut test_machine = StateMachine::new(Exceptions::default());
+    let mut test_machine = exceptions::Machine::new(Exceptions::default());
     assert!(throws(|| {
         test_machine.process_event(TriggerCompletionTransition);
     }));

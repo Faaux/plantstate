@@ -1,9 +1,9 @@
 //! ManyDeferTransitions.cpp and `uml_defer_transitions` of Backmp11ManyDeferTransitions.cpp
 
-use plantstate::{Outcome, StateMachine};
+use plantstate::Outcome;
 
 use crate::support::*;
-use many_defer_transitions::{InState4, InState5};
+use many_defer_transitions::flags::{InState4, InState5};
 
 plantstate::include_machine!(ManyDeferTransitions);
 
@@ -33,15 +33,15 @@ struct ManyDeferTransitions {
     processed_events: Vec<u32>,
 }
 
-fail_on_unhandled!(ManyDeferTransitions);
+fail_on_unhandled!(ManyDeferTransitions, many_defer_transitions);
 
-fn action<E: Number>(context: &mut ManyDeferTransitions, _: &E, _: &mut ManyDeferTransitionsQueue) {
+fn action<E: Number>(context: &mut ManyDeferTransitions, _: &E) {
     context.processed_events.push(E::NUMBER);
 }
 
 #[test]
 fn back_many_deferred_transitions() {
-    let mut sm1 = StateMachine::new(ManyDeferTransitions::default());
+    let mut sm1 = many_defer_transitions::Machine::new(ManyDeferTransitions::default());
     sm1.process_event(Event1);
     sm1.process_event(Event2);
     sm1.process_event(Event3);
@@ -54,7 +54,7 @@ fn back_many_deferred_transitions() {
 
 #[test]
 fn uml_defer_transitions() {
-    let mut state_machine = StateMachine::new(ManyDeferTransitions::default());
+    let mut state_machine = many_defer_transitions::Machine::new(ManyDeferTransitions::default());
     assert_eq!(state_machine.process_event(Event2), Outcome::Deferred);
     assert_eq!(state_machine.process_event(Event3), Outcome::Deferred);
     assert_eq!(state_machine.process_event(Event1), Outcome::Deferred);

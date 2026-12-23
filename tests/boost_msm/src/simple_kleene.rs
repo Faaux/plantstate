@@ -1,7 +1,5 @@
 //! SimpleKleene.cpp
 
-use plantstate::StateMachine;
-
 use crate::support::*;
 
 plantstate::include_machine!(SimpleKleene);
@@ -16,14 +14,14 @@ struct SimpleKleene {
     action1: u32,
 }
 
-fail_on_unhandled!(SimpleKleene);
+fail_on_unhandled!(SimpleKleene, simple_kleene);
 count_states!(SimpleKleene: state0, state1);
 
-fn action0(context: &mut SimpleKleene, _: &Event0, _: &mut SimpleKleeneQueue) {
+fn action0(context: &mut SimpleKleene, _: &Event0) {
     context.action0 += 1;
 }
 
-fn action1(context: &mut SimpleKleene, _: &SimpleKleeneEvent, _: &mut SimpleKleeneQueue) {
+fn action1(context: &mut SimpleKleene, _: &simple_kleene::Event) {
     context.action1 += 1;
 }
 
@@ -31,13 +29,13 @@ fn guard_false(_: &SimpleKleene, _: &Event0) -> bool {
     false
 }
 
-fn guard_true(_: &SimpleKleene, _: &SimpleKleeneEvent) -> bool {
+fn guard_true(_: &SimpleKleene, _: &simple_kleene::Event) -> bool {
     true
 }
 
 #[test]
 fn simple_kleene_test() {
-    let mut fsm = StateMachine::new(SimpleKleene::default());
+    let mut fsm = simple_kleene::Machine::new(SimpleKleene::default());
     assert_eq!((fsm.entered.state0, fsm.exited.state0), (1, 0));
 
     fsm.process_event(Event0);

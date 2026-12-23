@@ -2,11 +2,11 @@
 
 use std::cell::Cell;
 
-use plantstate::{Outcome, StateMachine};
+use plantstate::Outcome;
 
 use crate::player::DiskType;
 use crate::support::*;
-use only_string_puml::{CDLoaded, InEmpty, InOpen, InPaused, InPlaying, InStopped};
+use only_string_puml::flags::{CDLoaded, InEmpty, InOpen, InPaused, InPlaying, InStopped};
 
 plantstate::include_machine!(OnlyStringPuml);
 
@@ -28,7 +28,7 @@ struct OnlyStringPuml {
     test_fct: u32,
 }
 
-fail_on_unhandled!(OnlyStringPuml);
+fail_on_unhandled!(OnlyStringPuml, only_string_puml);
 empty_actions!(
     open_drawer,
     close_drawer,
@@ -38,31 +38,27 @@ empty_actions!(
     stop_and_open,
 );
 
-fn TestFct(player: &mut OnlyStringPuml, _: &play, _: &mut OnlyStringPumlQueue) {
+fn TestFct(player: &mut OnlyStringPuml, _: &play) {
     player.test_fct += 1;
 }
 
-fn start_playback(player: &mut OnlyStringPuml, _: &play, _: &mut OnlyStringPumlQueue) {
+fn start_playback(player: &mut OnlyStringPuml, _: &play) {
     player.start_playback += 1;
 }
 
-fn store_cd_info2(_: &mut OnlyStringPuml, _: &cd_detected, queue: &mut OnlyStringPumlQueue) {
-    queue.post(play);
+fn store_cd_info2(
+    _: &mut OnlyStringPuml,
+    _: &cd_detected,
+    cb: &mut only_string_puml::CallbackContext<'_>,
+) {
+    cb.post(play);
 }
 
-fn increment_entry(
-    player: &mut OnlyStringPuml,
-    _: &OnlyStringPumlEvent,
-    _: &mut OnlyStringPumlQueue,
-) {
+fn increment_entry(player: &mut OnlyStringPuml, _: &only_string_puml::Event) {
     player.entry += 1;
 }
 
-fn increment_exit(
-    player: &mut OnlyStringPuml,
-    _: &OnlyStringPumlEvent,
-    _: &mut OnlyStringPumlQueue,
-) {
+fn increment_exit(player: &mut OnlyStringPuml, _: &only_string_puml::Event) {
     player.exit += 1;
 }
 
@@ -85,7 +81,7 @@ fn can_close_drawer(player: &OnlyStringPuml, _: &open_close_) -> bool {
 
 #[test]
 fn only_string_puml_test() {
-    let mut p = StateMachine::new(OnlyStringPuml::default());
+    let mut p = only_string_puml::Machine::new(OnlyStringPuml::default());
 
     p.process_event(open_close_);
     assert!(p.is_flag_set::<InOpen>());

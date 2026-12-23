@@ -2,10 +2,8 @@
 
 use std::mem::take;
 
-use plantstate::StateMachine;
-
 use crate::support::*;
-use transitions::InMyOtherState;
+use transitions::flags::InMyOtherState;
 
 plantstate::include_machine!(Transitions);
 
@@ -28,7 +26,7 @@ struct Transitions {
     my_substate: u32,
 }
 
-fail_on_unhandled!(Transitions);
+fail_on_unhandled!(Transitions, transitions);
 
 // Only the entries are checked, so `count_states!` would be too much.
 #[derive(Default)]
@@ -40,28 +38,28 @@ struct StateCounters {
 mod enter {
     use super::*;
 
-    pub fn machine(context: &mut Transitions, _: &TransitionsEvent, _: &mut TransitionsQueue) {
+    pub fn machine(context: &mut Transitions, _: &transitions::Event) {
         context.entered.machine += 1;
     }
 
-    pub fn submachine(context: &mut Transitions, _: &TransitionsEvent, _: &mut TransitionsQueue) {
+    pub fn submachine(context: &mut Transitions, _: &transitions::Event) {
         context.entered.submachine += 1;
     }
 }
 
-fn machine_action<E>(context: &mut Transitions, _: &E, _: &mut TransitionsQueue) {
+fn machine_action<E>(context: &mut Transitions, _: &E) {
     context.machine += 1;
 }
 
-fn my_state_action<E>(context: &mut Transitions, _: &E, _: &mut TransitionsQueue) {
+fn my_state_action<E>(context: &mut Transitions, _: &E) {
     context.my_state += 1;
 }
 
-fn submachine_action<E>(context: &mut Transitions, _: &E, _: &mut TransitionsQueue) {
+fn submachine_action<E>(context: &mut Transitions, _: &E) {
     context.submachine += 1;
 }
 
-fn my_substate_action<E>(context: &mut Transitions, _: &E, _: &mut TransitionsQueue) {
+fn my_substate_action<E>(context: &mut Transitions, _: &E) {
     context.my_substate += 1;
 }
 
@@ -75,13 +73,13 @@ fn not_my_guard(_: &Transitions, event: &TriggerInternalTransitionWithGuard) -> 
 
 #[test]
 fn start_stop() {
-    let test_machine = StateMachine::new(Transitions::default());
+    let test_machine = transitions::Machine::new(Transitions::default());
     assert_eq!(test_machine.entered.machine, 1);
 }
 
 #[test]
 fn transitions_test() {
-    let mut test_machine = StateMachine::new(Transitions::default());
+    let mut test_machine = transitions::Machine::new(Transitions::default());
 
     test_machine.process_event(TriggerAnyTransition);
     assert_eq!(take(&mut test_machine.machine), 1);
@@ -107,7 +105,7 @@ fn transitions_test() {
 
 #[test]
 fn submachine_transitions() {
-    let mut test_machine = StateMachine::new(Transitions::default());
+    let mut test_machine = transitions::Machine::new(Transitions::default());
 
     test_machine.process_event(EnterSubmachine);
     assert_eq!(test_machine.entered.submachine, 1);

@@ -1,217 +1,120 @@
-{{#*inline "set_flags"}}
-{{#each own_flags}}
-flags[{{this}}] += 1;
-{{/each}}
-{{/inline}}
-{{#*inline "clear_flags"}}
-{{#each own_flags}}
-flags[{{this}}] -= 1;
-{{/each}}
-{{/inline}}
-{{#each regions}}
-#[allow(clippy::enum_variant_names, reason = "the variants are the states of the diagram")]
-enum {{region_type}} {
-    {{#each states}}
-    {{this}}(states::{{this}}),
-    {{/each}}
-}
+{{!-- Context: names::view::Machine. Only the root receives `context` (Diagram.name)
+      from diagram.hbs. Each child Machine is rendered separately. --}}
+{{#unless root_machine}}
+use super::{Event, Frame, Root};
+{{/unless}}
+use ::plantstate::__generated::v1::{Reaction, Region, Regions, State, Visit, regions};
+use ::plantstate::callback::{action, guard};
+use ::plantstate::trace::transition as trace_transition;
 
+{{#each children}}
+pub mod {{module}} {
+    include!(concat!(env!("OUT_DIR"), "/plantstate/{{path}}.rs"));
+}
 {{/each}}
-pub struct {{states_type}} {
+
+{{!-- A private context must not leak through a public Diagram impl (E0446). --}}
+pub struct {{state.ty}}{{#if root_machine}}<C = super::{{context}}>{{/if}} {
+    {{#if root_machine}}
+    _context: ::core::marker::PhantomData<fn() -> C>,
+    {{/if}}
     {{#each regions}}
-    {{field}}: {{region_type}},
+    {{field}}: {{ty}},
     {{/each}}
 }
 
-impl {{states_type}} {
-    {{#if @root.all_flags}}
-    /// Start each dispatch or drop from the active states, even after a callback panicked.
-    pub(in {{diagram_path}}) fn collect_flags(&self, flags: &mut [usize; {{@root.flag_count}}]) {
-        {{> set_flags}}
+impl State<Root> for {{state.ty}} {
+    const INITIAL: Self = Self {
+        {{#if root_machine}}
+        _context: ::core::marker::PhantomData,
+        {{/if}}
         {{#each regions}}
-        match &self.{{field}} {
-            {{#each states}}
-            {{../region_type}}::{{this}}(state) => state.collect_flags(flags),
-            {{/each}}
-        }
+        {{field}}: {{ty}}::{{initial}},
         {{/each}}
-    }
+    };
+    {{> hooks state}}
 
-    {{/if}}
-    /// Outer to inner, regions top to bottom.
-    pub fn enter({{> parameters}}) -> Self {
-        ::plantstate::trace::enter("{{name}}");
-        {{> set_flags}}
-        {{> behaviors entry}}
-        Self {
-            {{#each regions}}
-            {{field}}: {{region_type}}::{{initial}}(states::{{initial}}::enter(context, event, queue, flags)),
-            {{/each}}
-        }
-    }
-
-    /// Exact reverse of `enter`.
-    pub fn exit(&mut self, {{> parameters}}) {
-        {{#each exit_order}}
-        self.{{this}}.exit(context, event, queue, flags);
+    fn regions(&mut self) -> impl Regions<Root> {
+        {{#each regions}}
+        {{#if @first}}regions{{else}}.and{{/if}}(&mut self.{{field}})
         {{/each}}
-        ::plantstate::trace::exit("{{name}}");
-        {{> behaviors exit}}
-        {{> clear_flags}}
-    }
-
-    /// Every region gets the event, top to bottom.
-    pub fn dispatch(&mut self, {{> parameters}}) -> ::plantstate::Reaction {
-        ::plantstate::Reaction::UNHANDLED
-            {{#each regions}}
-            .merge(self.{{field}}.dispatch(context, event, queue, flags))
-            {{/each}}
-    }
-    {{#each flags}}
-
-    pub fn {{method}}(&self) -> bool {
-        {{#each regions}}{{#unless @first}} || {{/unless}}self.{{this}}.{{../method}}(){{/each}}
-    }
-    {{/each}}
-}
-
-{{#each simple_states}}
-impl states::{{name}} {
-    {{#if @root.all_flags}}
-    fn collect_flags(&self, flags: &mut [usize; {{@root.flag_count}}]) {
-        {{> set_flags}}
-    }
-
-    {{/if}}
-    fn enter({{> parameters}}) -> Self {
-        ::plantstate::trace::enter("{{name}}");
-        {{> set_flags}}
-        {{> behaviors entry}}
-        Self
-    }
-
-    fn exit(&mut self, {{> parameters}}) {
-        ::plantstate::trace::exit("{{name}}");
-        {{> behaviors exit}}
-        {{> clear_flags}}
     }
 }
 
-{{/each}}
 {{#each regions}}
-{{!-- Region {{@index}} of {{../name}} --}}
-
-{{#*inline "children"}}
-match self {
-    {{#each composite_names}}
-    Self::{{this}}(state) => state.dispatch(context, event, queue, flags),
-    {{/each}}
-    _ => ::plantstate::Reaction::UNHANDLED,
+{{#each variants}}
+{{#if leaf}}
+struct {{leaf.ty}};
+impl State<Root> for {{leaf.ty}} {
+    const INITIAL: Self = Self;
+    {{> hooks leaf}}
 }
-{{/inline}}
-{{#*inline "own"}}
-match (&*self, event) {
-    {{#each dispatch_entries}}
-    (Self::{{state}}(_), diagram::{{@root.api.event}}::{{event}}{{#if payload}}(payload){{/if}}) => {
-        self.{{method}}(context, event, {{#if payload}}payload, {{/if}}queue, flags)
-    }
+{{/if}}
+{{/each}}
+
+enum {{ty}} {
+    {{#each variants}}
+    {{name}}{{#if composite}}({{composite}}){{/if}},
     {{/each}}
-    _ => ::plantstate::Reaction::UNHANDLED,
 }
-{{/inline}}
-impl {{region_type}} {
-    {{#if composite_names}}{{#if dispatch_entries}}
-    /// Children first. The state itself only gets the event if they did not consume it.
-    {{/if}}{{/if}}
-    fn dispatch(&mut self, {{> parameters}}) -> ::plantstate::Reaction {
-        {{!-- Without composite states or without transitions, the parts which would do nothing are
-        left out, as clippy warns about them. --}}
-        {{#if composite_names}}
-        {{#if dispatch_entries}}
-        let children = {{> children}};
-        if children.is_consumed() {
-            return children;
-        }
 
-        let own = {{> own}};
-        children.merge(own)
-        {{else}}
-        {{> children}}
-        {{/if}}
-        {{else if dispatch_entries}}
-        {{> own}}
-        {{else}}
-        ::plantstate::Reaction::UNHANDLED
-        {{/if}}
-    }
-
-    fn exit(&mut self, {{> parameters}}) {
+impl Region<Root> for {{ty}} {
+    fn name(&self) -> &'static str {
         match self {
-            {{#each states}}
-            Self::{{this}}(state) => state.exit(context, event, queue, flags),
+            {{#each variants}}
+            Self::{{name}}{{#if composite}}(_){{/if}} => "{{name}}",
             {{/each}}
         }
     }
-    {{#each flags}}
 
-    fn {{method}}(&self) -> bool {
-        {{#if composite_names}}
+    {{#if visit}}
+    fn active<V: Visit<Root>>(&mut self, visit: V) -> V::Output {
         match self {
-            {{#if states}}
-            {{#each states}}{{#unless @first}} | {{/unless}}Self::{{this}}(_){{/each}} => true,
+            {{#each variants}}
+            {{#if composite}}
+            Self::{{name}}(state) => visit.state(state),
+            {{else if leaf}}
+            Self::{{name}} => visit.state(&mut {{leaf.ty}}),
+            {{else}}
+            Self::{{name}} => visit.plain(),
             {{/if}}
-            {{#each composite_names}}
-            Self::{{this}}(state) => state.{{../method}}(),
             {{/each}}
-            _ => false,
         }
-        {{else}}
-        ::core::matches!(self, {{#each states}}{{#unless @first}} | {{/unless}}Self::{{this}}(_){{/each}})
-        {{/if}}
     }
-    {{/each}}
-    {{#each dispatch_entries}}
+    {{/if}}
 
+    {{#if entries}}
     /// ```text
+    {{#each entries}}
     {{#each transitions}}
-    /// {{diagram_line}}
+    /// {{line}}
     {{/each}}
-    /// ```
-    {{#if unreachable}}
-    ///
-    /// Never taken, as a transition above has no guard:
-    ///
-    /// ```text
     {{#each unreachable}}
-    /// {{this}}
+    /// Never taken: {{this}}
+    {{/each}}
     {{/each}}
     /// ```
     {{/if}}
-    fn {{method}}(
-        &mut self,
-        context: &mut user::{{@root.name}},
-        event: &diagram::{{@root.api.event}},
-        {{#if payload}}
-        payload: &diagram::{{@root.payloads}}::{{payload}},
-        {{/if}}
-        queue: &mut diagram::{{@root.api.queue}},
-        flags: &mut [usize; {{@root.flag_count}}],
-    ) -> ::plantstate::Reaction {
-        {{#each transitions}}
-        {{#if condition}}
-        if {{condition}} {
-            {{> transition}}
+    fn dispatch_local(&mut self, event: &Event, frame: &mut Frame<'_>) -> Reaction {
+        {{#if entries}}
+        match (&*self, event) {
+            {{!-- Inside each Transition, `../` refers to its Entry (source and event pattern). --}}
+            {{#each entries}}
+            {{#each transitions}}
+            (Self::{{../source}}, Event::{{../event}}{{#if ../payload}}(payload){{/if}})
+                {{#if condition}}if {{condition}}{{/if}} => {
+                {{> transition}}
+            }
+            {{/each}}
+            {{#if can_reject}}
+            (Self::{{source}}, Event::{{event}}{{#if payload}}(_){{/if}}) => Reaction::rejected(),
+            {{/if}}
+            {{/each}}
+            _ => Reaction::unhandled(),
         }
-
         {{else}}
-        {{> transition}}
-        {{/if}}
-        {{/each}}
-        {{#if can_reject}}
-        ::plantstate::Reaction::REJECTED
+        Reaction::unhandled()
         {{/if}}
     }
-    {{/each}}
 }
-
 {{/each}}

@@ -2,11 +2,9 @@
 
 use std::cell::Cell;
 
-use plantstate::StateMachine;
-
 use crate::player::*;
 use crate::support::*;
-use composite_machine::{
+use composite_machine::flags::{
     InEmpty, InOpen, InPaused, InPlaying, InSong1, InSong2, InSong3, InStopped,
 };
 
@@ -24,7 +22,7 @@ struct CompositeMachine {
     action_next_song: u32,
 }
 
-fail_on_unhandled!(CompositeMachine);
+fail_on_unhandled!(CompositeMachine, composite_machine);
 count_states!(CompositeMachine: empty, open, stopped, playing, paused, song1, song2, song3);
 empty_actions!(
     open_drawer,
@@ -36,7 +34,7 @@ empty_actions!(
     start_prev_song,
 );
 
-fn start_playback(player: &mut CompositeMachine, _: &Play, _: &mut CompositeMachineQueue) {
+fn start_playback(player: &mut CompositeMachine, _: &Play) {
     player.start_playback += 1;
 }
 
@@ -45,11 +43,11 @@ fn can_close_drawer(player: &CompositeMachine, _: &OpenClose) -> bool {
     true
 }
 
-fn start_next_song(player: &mut CompositeMachine, _: &NextSong, _: &mut CompositeMachineQueue) {
+fn start_next_song(player: &mut CompositeMachine, _: &NextSong) {
     player.start_next_song += 1;
 }
 
-fn action_next_song(player: &mut CompositeMachine, _: &NextSong, _: &mut CompositeMachineQueue) {
+fn action_next_song(player: &mut CompositeMachine, _: &NextSong) {
     player.action_next_song += 1;
 }
 
@@ -60,7 +58,7 @@ fn start_prev_song_guard(player: &CompositeMachine, _: &PreviousSong) -> bool {
 
 #[test]
 fn composite_machine_test() {
-    let mut p = StateMachine::new(CompositeMachine::default());
+    let mut p = composite_machine::Machine::new(CompositeMachine::default());
     assert_eq!(p.entered.empty, 1);
 
     p.process_event(OpenClose);

@@ -10,7 +10,7 @@
 //!
 //! | Crate | What it does | In `Cargo.toml` |
 //! |---|---|---|
-//! | [`plantstate`] | Runtime for the generated code: `StateMachine`, `Queue`, `Outcome`, `Hooks` | `[dependencies]` |
+//! | [`plantstate`] | Runtime for the generated code: `RootMachine`, `CallbackContext`, `Outcome`, `Hooks` | `[dependencies]` |
 //! | [`plantstate-build`] | Finds the diagrams and generates the code, from `build.rs` | `[build-dependencies]` |
 //! | [`plantstate-puml`] | Parses the diagrams, for `plantstate-build` | Only to parse diagrams yourself |
 //!

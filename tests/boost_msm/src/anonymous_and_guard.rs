@@ -1,9 +1,7 @@
 //! AnonymousAndGuard.cpp
 
-use plantstate::StateMachine;
-
 use crate::support::*;
-use anonymous_and_guard::{InCompleted, InRunning};
+use anonymous_and_guard::flags::{InCompleted, InRunning};
 
 plantstate::include_machine!(AnonymousAndGuard);
 
@@ -17,10 +15,10 @@ struct AnonymousAndGuard {
     logged: u32,
 }
 
-fail_on_unhandled!(AnonymousAndGuard);
+fail_on_unhandled!(AnonymousAndGuard, anonymous_and_guard);
 
 /// Boost prints the types of the event and the states.
-fn log_action<E>(context: &mut AnonymousAndGuard, _: &E, _: &mut AnonymousAndGuardQueue) {
+fn log_action<E>(context: &mut AnonymousAndGuard, _: &E) {
     context.logged += 1;
 }
 
@@ -30,7 +28,7 @@ fn validate(_: &AnonymousAndGuard, event: &Success) -> bool {
 
 #[test]
 fn anonymous_and_guard_test1() {
-    let mut sm = StateMachine::new(AnonymousAndGuard::default());
+    let mut sm = anonymous_and_guard::Machine::new(AnonymousAndGuard::default());
     sm.process_event(Success { value: 0 });
     assert!(sm.is_flag_set::<InRunning>());
     assert!(sm.is_flag_set::<InCompleted>());
@@ -39,7 +37,7 @@ fn anonymous_and_guard_test1() {
 
 #[test]
 fn anonymous_and_guard_test2() {
-    let mut sm = StateMachine::new(AnonymousAndGuard::default());
+    let mut sm = anonymous_and_guard::Machine::new(AnonymousAndGuard::default());
     sm.process_event(Success { value: 1 });
     assert!(sm.is_flag_set::<InRunning>());
     assert!(sm.is_flag_set::<InCompleted>());

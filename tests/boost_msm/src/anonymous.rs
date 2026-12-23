@@ -2,10 +2,8 @@
 
 use std::cell::Cell;
 
-use plantstate::StateMachine;
-
 use crate::support::*;
-use anonymous::InState4;
+use anonymous::flags::InState4;
 
 plantstate::include_machine!(Anonymous);
 
@@ -21,23 +19,23 @@ struct Anonymous {
     state3_to_state4: u32,
 }
 
-fail_on_unhandled!(Anonymous);
+fail_on_unhandled!(Anonymous, anonymous);
 count_states!(Anonymous: state1, state2, state3, state4);
 
-fn state2_to_state3(context: &mut Anonymous, _: &AnonymousEvent, _: &mut AnonymousQueue) {
+fn state2_to_state3(context: &mut Anonymous, _: &anonymous::Event) {
     context.state2_to_state3 += 1;
 }
 
-fn state3_to_state4(context: &mut Anonymous, _: &AnonymousEvent, _: &mut AnonymousQueue) {
+fn state3_to_state4(context: &mut Anonymous, _: &anonymous::Event) {
     context.state3_to_state4 += 1;
 }
 
-fn always_true(context: &Anonymous, _: &AnonymousEvent) -> bool {
+fn always_true(context: &Anonymous, _: &anonymous::Event) -> bool {
     context.always_true.update(|count| count + 1);
     true
 }
 
-fn always_false(context: &Anonymous, _: &AnonymousEvent) -> bool {
+fn always_false(context: &Anonymous, _: &anonymous::Event) -> bool {
     context.always_false.update(|count| count + 1);
     false
 }
@@ -45,7 +43,7 @@ fn always_false(context: &Anonymous, _: &AnonymousEvent) -> bool {
 #[test]
 fn anonymous_test() {
     // This also takes all anonymous transitions.
-    let mut p = StateMachine::new(Anonymous::default());
+    let mut p = anonymous::Machine::new(Anonymous::default());
     assert!(p.is_flag_set::<InState4>());
     assert_eq!(p.exited.state1, 1);
     assert_eq!(p.entered.state1, 1);
