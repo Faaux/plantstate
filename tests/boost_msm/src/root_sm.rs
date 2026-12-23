@@ -2,7 +2,7 @@
 
 use plantstate::Outcome;
 
-use crate::support::*;
+use crate::support::{empty_actions, fail_on_unhandled};
 
 plantstate::include_machine!(RootSm);
 

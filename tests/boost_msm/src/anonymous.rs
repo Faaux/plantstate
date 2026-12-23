@@ -2,7 +2,7 @@
 
 use std::cell::Cell;
 
-use crate::support::*;
+use crate::support::{count_states, fail_on_unhandled};
 use anonymous::flags::InState4;
 
 plantstate::include_machine!(Anonymous);

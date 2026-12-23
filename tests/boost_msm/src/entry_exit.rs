@@ -1,6 +1,6 @@
 //! Backmp11EntryExit.cpp and Entries.cpp, only the default entry and exit of the submachine
 
-use crate::support::*;
+use crate::support::{count_states, fail_on_unhandled};
 use entry_exit::flags::{InState0, InSubmachine, InSubstate0, InSubstate1};
 
 plantstate::include_machine!(EntryExit);

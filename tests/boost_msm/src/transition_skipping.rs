@@ -2,7 +2,7 @@
 
 use std::cell::Cell;
 
-use crate::support::*;
+use crate::support::{count_states, fail_on_unhandled};
 use transition_skipping::flags::{InOther1, InOther2};
 
 plantstate::include_machine!(TransitionSkipping);

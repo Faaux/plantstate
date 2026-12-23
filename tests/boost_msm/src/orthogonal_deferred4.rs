@@ -2,7 +2,7 @@
 
 use plantstate::Outcome;
 
-use crate::support::*;
+use crate::support::fail_on_unhandled;
 
 plantstate::include_machine!(OrthogonalDeferred4);
 

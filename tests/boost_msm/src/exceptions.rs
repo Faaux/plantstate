@@ -4,7 +4,7 @@ use std::cell::Cell;
 use std::mem::take;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 
-use crate::support::*;
+use crate::support::fail_on_unhandled;
 use exceptions::flags::{InMyState, InShortState};
 
 plantstate::include_machine!(Exceptions);

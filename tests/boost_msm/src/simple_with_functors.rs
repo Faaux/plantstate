@@ -5,7 +5,7 @@ use std::cell::Cell;
 use plantstate::Outcome;
 
 use crate::player::{CD, CdDetected, DVD, OpenClose, Pause, Stop, good_disk_format};
-use crate::support::*;
+use crate::support::{count_states, empty_actions, fail_on_unhandled};
 use simple_with_functors::flags::{InEmpty, InOpen, InPaused, InPlaying, InStopped};
 
 plantstate::include_machine!(SimpleWithFunctors);

@@ -1,6 +1,6 @@
 //! AnonymousAndGuard.cpp
 
-use crate::support::*;
+use crate::support::fail_on_unhandled;
 use anonymous_and_guard::flags::{InCompleted, InRunning};
 
 plantstate::include_machine!(AnonymousAndGuard);

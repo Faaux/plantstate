@@ -5,7 +5,9 @@ use plantstate::{Hooks, Outcome};
 
 plantstate::include_machine!(Coordinator);
 
-struct Coordinator(Rc<RefCell<Vec<String>>>);
+struct Coordinator {
+    log: Rc<RefCell<Vec<String>>>,
+}
 impl Hooks<coordinator::Root> for Coordinator {}
 
 struct StartSession;
@@ -30,7 +32,7 @@ fn in_session(
 
 macro_rules! snapshot {
     ($view:ident) => {{
-        use coordinator::flags::*;
+        use coordinator::flags::{Busy, Enabled, Idle, Offline, Paused, Ready, SessionActive};
         let active = [
             ("Idle", $view.is_flag_set::<Idle>()),
             ("Session", $view.is_flag_set::<SessionActive>()),
@@ -49,17 +51,19 @@ macro_rules! snapshot {
 }
 
 fn record(c: &mut Coordinator, _: &coordinator::Event, cb: &mut coordinator::CallbackContext<'_>) {
-    c.0.borrow_mut().push(snapshot!(cb));
+    c.log.borrow_mut().push(snapshot!(cb));
 }
 
 fn transition(c: &mut Coordinator, machine: &mut coordinator::CallbackContext<'_>) {
-    c.0.borrow_mut().push(snapshot!(machine));
+    c.log.borrow_mut().push(snapshot!(machine));
 }
 
 #[test]
 fn initial_entry_and_drop_follow_region_order() {
     let log = Rc::default();
-    let sm = coordinator::Machine::new(Coordinator(Rc::clone(&log)));
+    let sm = coordinator::Machine::new(Coordinator {
+        log: Rc::clone(&log),
+    });
     assert_eq!(log.take(), ["Idle Offline", "Idle Paused Offline"]);
     drop(sm);
     assert_eq!(log.take(), ["Idle Paused Offline", "Idle Offline"]);
@@ -68,7 +72,9 @@ fn initial_entry_and_drop_follow_region_order() {
 #[test]
 fn callbacks_see_the_active_states_at_each_step() {
     let log = Rc::default();
-    let mut sm = coordinator::Machine::new(Coordinator(Rc::clone(&log)));
+    let mut sm = coordinator::Machine::new(Coordinator {
+        log: Rc::clone(&log),
+    });
     log.take();
 
     assert_eq!(sm.process_event(StartSession), Outcome::Handled);

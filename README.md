@@ -1,12 +1,19 @@
 # plantstate
 
-Draw a state machine in [PlantUML](https://plantuml.com/state-diagram), get Rust code for it at build time.
+Draw a state machine in [PlantUML][plantuml] and generate Rust code for it at
+build time.
 
-The diagram defines the states and transitions. You write the data, events, guards and actions in plain Rust. The behavior follows [Boost.MSM](https://www.boost.org/doc/libs/release/libs/msm/): nested states, orthogonal regions, deferred events, anonymous transitions and flags.
+The diagram defines the states and transitions. You write the data, events,
+guards and actions in plain Rust. The behavior follows [Boost.MSM][boost]:
+nested states, orthogonal regions, deferred events, anonymous transitions and
+flags.
 
-- **Easy to use.** No state structs to write, few generics, and mistakes are compile errors.
-- **Pleasant to debug.** Each composite gets a Rust file. Step from the runtime into the generated matches with ordinary breakpoints.
-- **Fast dispatch.** Finding the transitions for an event takes constant time per active region.
+- **Easy to use.** No state structs to write, few generics, and mistakes are
+  compile errors.
+- **Pleasant to debug.** Each composite gets a Rust file. Step from the runtime
+  into the generated matches with ordinary breakpoints.
+- **Fast dispatch.** Finding the transitions for an event takes constant time
+  per active region.
 
 ## Example
 
@@ -74,7 +81,8 @@ fn main() {
 }
 ```
 
-[`examples/debug_demo`](https://github.com/Faaux/plantstate/tree/main/examples/debug_demo) is a larger example with nested states, regions, deferral and posted events.
+[`examples/debug_demo`][demo] is a larger example with nested states, regions,
+deferral and posted events.
 
 ## What you write
 
@@ -87,14 +95,22 @@ fn main() {
 | Entry, exit | `fn(&mut Player, &player::Event)` | The optional event is the whole enum, because different events can lead here. |
 | Hooks | `impl Hooks<player::Root> for Player {}` | Required. Override `on_unhandled` to handle unmatched events. |
 
-- **Lookup:** guards and actions are free functions. The diagram names them, and events, by Rust path (`actions::skip`). Paths are resolved from the module that calls `include_machine!`, even inside composite states. Use `crate::` for the crate root and `::other_crate::` for an external crate.
-- **Sharing a transition callback:** omit the event or take it by reference generically, e.g. `fn log<E>(_: &mut Player, _: &E)`.
-- **`*` and anonymous transitions:** their guards and actions can take `&player::Event`, as there is no single event type.
-- **No event:** for the initial entry, anonymous transitions and the exit on drop, the event is `player::Event::NoEvent`.
+- **Lookup:** guards and actions are free functions. The diagram names them, and
+  events, by Rust path (`actions::skip`). Paths are resolved from the module
+  that calls `include_machine!`, even inside composite states. Use `crate::` for
+  the crate root and `::other_crate::` for an external crate.
+- **Sharing a transition callback:** omit the event or take it by reference
+  generically, e.g. `fn log<E>(_: &mut Player, _: &E)`.
+- **`*` and anonymous transitions:** their guards and actions can take
+  `&player::Event`, as there is no single event type.
+- **No event:** for the initial entry, anonymous transitions and the exit on
+  drop, the event is `player::Event::NoEvent`.
 
 ### Transition callbacks
 
-Put the application context first, then optionally the event by reference and the callback context, in that order. Guards receive the callback context by value; actions borrow it mutably. For a `Play` transition, the four forms are:
+Put the application context first, then optionally the event by reference and
+the callback context, in that order. Guards receive the callback context by
+value; actions borrow it mutably. For a `Play` transition, the four forms are:
 
 | Guard | Action |
 |---|---|
@@ -103,7 +119,9 @@ Put the application context first, then optionally the event by reference and th
 | `fn(&Player, player::CallbackContext<'_>) -> bool` | `fn(&mut Player, &mut player::CallbackContext<'_>)` |
 | `fn(&Player, &Play, player::CallbackContext<'_>) -> bool` | `fn(&mut Player, &Play, &mut player::CallbackContext<'_>)` |
 
-`CallbackContext` can read flags in any region and post events, but cannot re-enter the state machine. For example, given `Playing : flag Spinning`, an anonymous guard in another region can read it without taking an event:
+`CallbackContext` can read flags in any region and post events, but cannot
+re-enter the state machine. For example, given `Playing : flag Spinning`, an
+anonymous guard in another region can read it without taking an event:
 
 ```rust
 fn spinning(_: &Player, cb: player::CallbackContext<'_>) -> bool {
@@ -117,18 +135,31 @@ fn stop_if_spinning(_: &mut Player, cb: &mut player::CallbackContext<'_>) {
 }
 ```
 
-Posts are processed after the current event, before `process_event` returns. A guard's posts are queued even if the guard rejects. Bind its argument as `mut cb` to post.
+Posts are processed after the current event, before `process_event` returns. A
+guard's posts are queued even if the guard rejects. Bind its argument as
+`mut cb` to post.
 
-Entry and exit guards and actions support the same four forms with `&player::Event` instead of `&Play`.
+Entry and exit guards and actions support the same four forms with
+`&player::Event` instead of `&Play`.
 
 ### When flags are visible
 
-A flag is set while **any** state carrying it is active. A composite keeps its flags while its children change. The view reflects the point at which the callback runs:
+A flag is set while **any** state carrying it is active. A composite keeps its
+flags while its children change. The view reflects the point at which the
+callback runs:
 
-- Transition guards see the source state. Internal transitions keep it active throughout.
-- A state's flags become visible before its entry guards and actions, before its children enter. They remain visible through its exit guards and actions, after its children have exited. This also applies to initial entry and exit on drop.
-- External transition actions run after the source exits and before the target enters, even on a self-transition. Parents and other active regions still contribute their flags.
-- Later regions see changes made by earlier regions during the same dispatch. Anonymous guards run after initial entry and after all regions have seen a handled event. Each anonymous transition's changes are visible to subsequent guards.
+- Transition guards see the source state. Internal transitions keep it active
+  throughout.
+- A state's flags become visible before its entry guards and actions, before its
+  children enter. They remain visible through its exit guards and actions, after
+  its children have exited. This also applies to initial entry and exit on drop.
+- External transition actions run after the source exits and before the target
+  enters, even on a self-transition. Parents and other active regions still
+  contribute their flags.
+- Later regions see changes made by earlier regions during the same dispatch.
+  Anonymous guards run after initial entry and after all regions have seen a
+  handled event. Each anonymous transition's changes are visible to subsequent
+  guards.
 
 ## Diagram syntax
 
@@ -149,7 +180,8 @@ A flag is set while **any** state carrying it is active. A composite keeps its f
 
 Guards can be combined with `!`, `&&`, `||` and parentheses.
 
-If the whole diagram is wrapped in a single `state Player { ... }`, that state is folded away and its regions become the root regions.
+If the whole diagram is wrapped in a single `state Player { ... }`, that state
+is folded away and its regions become the root regions.
 
 ## Behavior
 
@@ -157,9 +189,12 @@ The general rule is **top to bottom, as written in the diagram**.
 
 **Processing an event:**
 
-1. Every root region gets the event, top to bottom. Later regions see the context and flag changes of earlier ones.
-2. Within a region, the active state's children get the event first. The state itself only gets it if no child handled or deferred it.
-3. The transitions of that state for that event are tried top to bottom. The first one whose guard passes is taken.
+1. Every root region gets the event, top to bottom. Later regions see the
+   context and flag changes of earlier ones.
+2. Within a region, the active state's children get the event first. The state
+   itself only gets it if no child handled or deferred it.
+3. The transitions of that state for that event are tried top to bottom. The
+   first one whose guard passes is taken.
 
 **Taking a transition:**
 
@@ -173,24 +208,34 @@ Exit is the exact reverse of entry, like dropping values in Rust.
 
 1. If it was handled, anonymous transitions are taken until none applies.
 2. If it was handled, deferred events are retried.
-3. Posted events are processed, oldest first. Each of them goes through steps 1 and 2 as well.
+3. Posted events are processed, oldest first. Each of them goes through steps 1
+   and 2 as well.
 
 **Deferred events** are retried:
 
 - After a handled event, every deferred event is retried, oldest first.
-- As soon as a retried event is handled, or rejected by a guard, instead of being deferred again, all others are retried once more from the oldest one, as the new state may handle more of them.
+- As soon as a retried event is handled, or rejected by a guard, instead of
+  being deferred again, all others are retried once more from the oldest one, as
+  the new state may handle more of them.
 - Events which are deferred again each time wait for the next handled event.
-- If one region handles an event while another defers it, the event is also retried. All regions see it again, including the one that already handled it.
+- If one region handles an event while another defers it, the event is also
+  retried. All regions see it again, including the one that already handled it.
 
-An event that two regions defer is stored once, and there is a single queue for the whole state machine.
+An event that two regions defer is stored once, and there is a single queue for
+the whole state machine.
 
-**Dropping the state machine** exits the active states, in the same order as a transition does. Events posted by these exit actions are dropped.
+**Dropping the state machine** exits the active states, in the same order as a
+transition does. Events posted by these exit actions are dropped.
 
 ## Generated code
 
-`plantstate_build::generate` takes one or more folders and generates the code for every `.puml` file in them. It fails the build if a diagram cannot be parsed or is not valid, for example if a region has no initial state or a state cannot be reached from it. Guards are not taken into account.
+`plantstate_build::generate` takes one or more folders and generates the code
+for every `.puml` file in them. It fails the build if a diagram cannot be parsed
+or is not valid, for example if a region has no initial state or a state cannot
+be reached from it. Guards are not taken into account.
 
-`include_machine!(Player)` includes the code and makes these names available next to the context (name taken from after `@startuml Name` here: `Player`):
+`include_machine!(Player)` includes the code and makes these names available
+next to the context (name taken from after `@startuml Name` here: `Player`):
 
 | Name | Purpose |
 |---|---|
@@ -200,50 +245,75 @@ An event that two regions defer is stored once, and there is a single queue for 
 | `player::flags` | Flag types for `is_flag_set` |
 | `player::Root` | Diagram type used by `Hooks` |
 
-A composite state `Playing` gets its own module, `player::playing`, so two composite states can both contain an `Idle`. The root is in `OUT_DIR/plantstate/Player.rs` and `Playing` in `OUT_DIR/plantstate/Player/playing.rs`. Each region has a `dispatch_local` match for local transitions. Regions with nested states, flags or hooks also have an `active` match shared by entry, dispatch and exit. Region types are named after their initial state, e.g. `StoppedRegion`.
+A composite state `Playing` gets its own module, `player::playing`, so two
+composite states can both contain an `Idle`. The root is in
+`OUT_DIR/plantstate/Player.rs` and `Playing` in
+`OUT_DIR/plantstate/Player/playing.rs`. Each region has a `dispatch_local` match
+for local transitions. Regions with nested states, flags or hooks also have an
+`active` match shared by entry, dispatch and exit. Region types are named after
+their initial state, e.g. `StoppedRegion`.
 
 ### Names
 
-Diagram names and generated identifiers must be valid Rust identifiers, not keywords or raw identifiers. The generator reports conflicting public names instead of renaming them. It only adds numeric suffixes to private helpers.
+Diagram names and generated identifiers must be valid Rust identifiers, not
+keywords or raw identifiers. The generator reports conflicting public names
+instead of renaming them. It only adds numeric suffixes to private helpers.
 
-- States, events and flags can share a name. For instance, `Ready : flag Ready` sets `player::flags::Ready` without hiding an event type `Ready` in your module.
-- Diagrams and composite states generate snake-case modules. `Match` would generate the keyword `match`, and a lowercase context `player` would conflict with its own module. Use a name like `MatchPlayer` instead.
-- Simple states or flags `HttpReady` and `HTTPReady` can coexist. As sibling composites they would both generate `http_ready`, which is an error.
-- The event enum uses the last component of each event path. `audio::Play` and `video::Play` would both need a `Play` variant, and `NoEvent` is reserved. Use distinct Rust import aliases in the diagram in these cases.
+- States, events and flags can share a name. For instance, `Ready : flag Ready`
+  sets `player::flags::Ready` without hiding an event type `Ready` in your
+  module.
+- Diagrams and composite states generate snake-case modules. `Match` would
+  generate the keyword `match`, and a lowercase context `player` would conflict
+  with its own module. Use a name like `MatchPlayer` instead.
+- Simple states or flags `HttpReady` and `HTTPReady` can coexist. As sibling
+  composites they would both generate `http_ready`, which is an error.
+- The event enum uses the last component of each event path. `audio::Play` and
+  `video::Play` would both need a `Play` variant, and `NoEvent` is reserved. Use
+  distinct Rust import aliases in the diagram in these cases.
 - Leave `player` free in the module that calls `include_machine!(Player)`.
 
 ## Limits
 
 - One state machine per context type.
 - Composite states cannot be reused in other diagrams.
-- Callbacks that keep posting to each other loop forever. The same goes for a cycle of anonymous transitions.
-- If an action panics, the old state stays active although its exit actions may already have run. Dropping the state machine runs them again.
-- If an exit action panics while the state machine is dropped during another panic, the process aborts.
+- Callbacks that keep posting to each other loop forever. The same goes for a
+  cycle of anonymous transitions.
+- If an action panics, the old state stays active although its exit actions may
+  already have run. Dropping the state machine runs them again.
+- If an exit action panics while the state machine is dropped during another
+  panic, the process aborts.
 
 Not supported yet, the build fails with an error for each of these:
 
-- Transitions across the border of a composite state or region. To leave a composite state, let an action post an event which the composite state handles.
+- Transitions across the border of a composite state or region. To leave a
+  composite state, let an action post an event which the composite state
+  handles.
 - `A -> [*]`
 - `[*] -> A : / action`. Use an entry action of `A` instead.
 - History, choice, fork and join
 
 ## Logging
 
-With the feature `tracing`, the state machine logs what it does with [tracing](https://crates.io/crates/tracing). Without it, the calls compile to nothing.
+With the feature `tracing`, the state machine logs what it does with
+[tracing][tracing]. Without it, the calls compile to nothing.
 
 ```toml
 [dependencies]
 plantstate = { version = "0.3", features = ["tracing"] }
 ```
 
-Everything is logged with the target `plantstate`, whichever module the state machine is in. `RUST_LOG=plantstate=debug` turns it on.
+Everything is logged with the target `plantstate`, whichever module the state
+machine is in. `RUST_LOG=plantstate=debug` turns it on.
 
 | Level | What is logged |
 |---|---|
 | `DEBUG` | Every transition taken, as its line in the diagram. Every event which is deferred, rejected by a guard or unhandled. |
 | `TRACE` | Entering and leaving each state |
 
-Every event passed to `process_event` gets a span with the names of the state machine and the event. Posted and retried events get a span within it, `posted` or `retry`. The initial entry gets `start` and the exit on drop `stop`. So `RUST_LOG='plantstate[{machine=Player}]=trace'` shows a single state machine.
+Every event passed to `process_event` gets a span with the names of the state
+machine and the event. Posted and retried events get a span within it, `posted`
+or `retry`. The initial entry gets `start` and the exit on drop `stop`. So
+`RUST_LOG='plantstate[{machine=Player}]=trace'` shows a single state machine.
 
 ## Crates
 
@@ -255,10 +325,18 @@ Every event passed to `process_event` gets a span with the names of the state ma
 
 ## License
 
-Licensed under the [Apache License, Version 2.0](https://github.com/Faaux/plantstate/blob/main/LICENSE).
+Licensed under the [Apache License, Version 2.0][license].
 
-The tests in `tests/boost_msm` are ported from Boost.MSM and are under the Boost Software License 1.0.
+The tests in `tests/boost_msm` are ported from Boost.MSM and are under the Boost
+Software License 1.0.
 
-## AI-Usage
+## AI usage
 
-AI was used to help translate tests (from Boost.MSM) and write documentation. Code is AI-assisted but still sees a human hand.
+AI was used to help translate tests (from Boost.MSM) and write documentation.
+Code is AI-assisted but still sees a human hand.
+
+[plantuml]: https://plantuml.com/state-diagram
+[boost]: https://www.boost.org/doc/libs/release/libs/msm/
+[demo]: https://github.com/Faaux/plantstate/tree/main/examples/debug_demo
+[tracing]: https://crates.io/crates/tracing
+[license]: https://github.com/Faaux/plantstate/blob/main/LICENSE

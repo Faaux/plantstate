@@ -1,14 +1,12 @@
 //! Static adapters shared by transition, entry and exit callbacks.
 
-use crate::{
-    __generated::v1::{Diagram, Frame},
-    CallbackContext,
-};
+use crate::__generated::v1::{Diagram, Frame};
+use crate::CallbackContext;
 
-pub fn guard<'a, D: Diagram, E, Args>(
-    callback: impl Callback<&'a D::Context, E, CallbackContext<'a, D>, Args, bool>,
+pub fn guard<'call, D: Diagram, E, Args>(
+    callback: impl Callback<&'call D::Context, E, CallbackContext<'call, D>, Args, bool>,
     event: &E,
-    frame: &'a mut Frame<'_, D>,
+    frame: &'call mut Frame<'_, D>,
 ) -> bool {
     // Pass by value so a generic `&E` always denotes the event.
     let cb = &mut frame.callback_context;
@@ -22,10 +20,16 @@ pub fn guard<'a, D: Diagram, E, Args>(
     )
 }
 
-pub fn action<'a, 'f, D: Diagram, E, Args>(
-    callback: impl Callback<&'a mut D::Context, E, &'a mut CallbackContext<'f, D>, Args, ()>,
+pub fn action<'call, 'dispatch, D: Diagram, E, Args>(
+    callback: impl Callback<
+        &'call mut D::Context,
+        E,
+        &'call mut CallbackContext<'dispatch, D>,
+        Args,
+        (),
+    >,
     event: &E,
-    frame: &'a mut Frame<'f, D>,
+    frame: &'call mut Frame<'dispatch, D>,
 ) {
     callback.call(frame.context, event, &mut frame.callback_context);
 }

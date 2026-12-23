@@ -2,7 +2,7 @@
 
 use std::cell::Cell;
 
-use crate::support::*;
+use crate::support::fail_on_unhandled;
 use completion::flags::InState2;
 use completion_regions::flags::{InState1c, InState2c};
 

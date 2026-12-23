@@ -1,6 +1,6 @@
 //! Test2RegionsAnonymous.cpp
 
-use crate::support::*;
+use crate::support::{count_states, fail_on_unhandled};
 use two_regions_anonymous::flags::{InState1, InState1b, InState3};
 
 plantstate::include_machine!(TwoRegionsAnonymous);

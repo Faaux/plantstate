@@ -2,7 +2,7 @@
 
 use plantstate::Outcome;
 
-use crate::support::*;
+use crate::support::{count_states, fail_on_unhandled};
 use defer_and_message_queue2::flags::InState11;
 
 plantstate::include_machine!(DeferAndMessageQueue2);

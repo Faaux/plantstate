@@ -2,7 +2,7 @@
 
 use std::mem::take;
 
-use crate::support::*;
+use crate::support::fail_on_unhandled;
 use transitions::flags::InMyOtherState;
 
 plantstate::include_machine!(Transitions);

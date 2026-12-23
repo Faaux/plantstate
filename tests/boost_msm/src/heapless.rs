@@ -1,6 +1,6 @@
 //! Backmp11Heapless.cpp, only the events posted while the machine starts
 
-use crate::support::*;
+use crate::support::fail_on_unhandled;
 
 plantstate::include_machine!(Heapless);
 

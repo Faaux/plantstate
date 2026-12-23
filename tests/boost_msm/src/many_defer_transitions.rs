@@ -2,7 +2,7 @@
 
 use plantstate::Outcome;
 
-use crate::support::*;
+use crate::support::fail_on_unhandled;
 use many_defer_transitions::flags::{InState4, InState5};
 
 plantstate::include_machine!(ManyDeferTransitions);

@@ -4,8 +4,10 @@ use std::cell::Cell;
 
 use plantstate::Outcome;
 
-use crate::player::*;
-use crate::support::*;
+use crate::player::{
+    CD, CdDetected, EndPause, NextSong, OpenClose, Pause, Play, PreviousSong, Stop,
+};
+use crate::support::{count_states, empty_actions, fail_on_unhandled};
 use orthogonal_deferred::flags::{
     CDLoaded, FirstSongPlaying, InAllOk, InEmpty, InErrorMode, InErrorTerminate, InOpen, InPaused,
     InPlaying, InSong1, InSong2, InSong3, InStopped, PlayingPaused,

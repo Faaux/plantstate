@@ -2,7 +2,7 @@
 
 use plantstate::Hooks;
 
-use crate::support::*;
+use crate::support::count_states;
 use defer_in_two_regions::flags::{InState12, InState13, InState21};
 
 plantstate::include_machine!(DeferInTwoRegions);
