@@ -177,12 +177,24 @@ fn snake_case(name: &str) -> String {
 }
 
 /// Callback paths are relative to the module containing `include_machine!`.
-fn resolve_function(path: &str, depth: usize) -> String {
-    let path = path.strip_prefix("self::").unwrap_or(path);
-    if path.starts_with("::") || path.starts_with("crate::") {
-        return path.into();
+#[derive(Clone, Copy)]
+struct Callbacks<'a> {
+    user: &'a str,
+    depth: usize,
+}
+
+impl Callbacks<'_> {
+    fn resolve(self, path: &str) -> String {
+        let path = path.strip_prefix("self::").unwrap_or(path);
+        if path.starts_with("::") || path.starts_with("crate::") {
+            return path.into();
+        }
+        // Rust only allows `super` at the beginning of a path, not after an alias.
+        if path.starts_with("super::") {
+            return "super::".repeat(self.depth) + path;
+        }
+        format!("{}::{path}", self.user)
     }
-    "super::".repeat(depth) + path
 }
 
 /// Unrooted event types may come from the prelude or an external crate.
@@ -301,15 +313,22 @@ mod tests {
     #[test]
     fn resolves_paths() {
         for (path, depth, expected) in [
-            ("a", 2, "super::super::a"),
-            ("a::b", 2, "super::super::a::b"),
+            ("a", 2, "user::a"),
+            ("a::b", 2, "user::a::b"),
             ("crate::a", 2, "crate::a"),
             ("::a::b", 2, "::a::b"),
-            ("self::a", 1, "super::a"),
+            ("self::a", 1, "user::a"),
             ("super::a", 1, "super::super::a"),
             ("self::super::super::a", 2, "super::super::super::super::a"),
         ] {
-            assert_eq!(resolve_function(path, depth), expected);
+            assert_eq!(
+                Callbacks {
+                    user: "user",
+                    depth
+                }
+                .resolve(path),
+                expected
+            );
         }
     }
 }

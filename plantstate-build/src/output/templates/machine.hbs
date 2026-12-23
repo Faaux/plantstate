@@ -1,8 +1,14 @@
 {{!-- Context: names::view::Machine. Only the root receives `context` (Diagram.name)
       from diagram.hbs. Each child Machine is rendered separately. --}}
-{{#unless root_machine}}
-use super::{Event, Frame, Root};
-{{/unless}}
+{{#if root_machine}}
+/// Rust 1.88 rejects `use super as {{user}};` (E0432), so nested machines
+/// import this module instead to access the caller's types and callbacks.
+mod {{user}} {
+    pub(super) use super::super::*;
+}
+{{else}}
+use super::{Event, Frame, Root, {{user_import}}};
+{{/if}}
 use ::plantstate::__generated::v1::{Reaction, Region, Regions, State, Visit, regions};
 use ::plantstate::callback::{action, guard};
 use ::plantstate::trace::transition as trace_transition;
@@ -14,7 +20,7 @@ pub mod {{module}} {
 {{/each}}
 
 {{!-- A private context must not leak through a public Diagram impl (E0446). --}}
-pub struct {{state.ty}}{{#if root_machine}}<C = super::{{context}}>{{/if}} {
+pub struct {{state.ty}}{{#if root_machine}}<C = {{user}}::{{context}}>{{/if}} {
     {{#if root_machine}}
     // https://doc.rust-lang.org/nomicon/phantom-data.html#table-of-phantomdata-patterns
     _context: ::core::marker::PhantomData<fn() -> C>,

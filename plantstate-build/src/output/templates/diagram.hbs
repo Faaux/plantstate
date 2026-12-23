@@ -50,7 +50,7 @@ pub mod {{root.module}} {
     }
 
     impl ::plantstate::__generated::v1::Diagram for Root {
-        type Context = super::{{name}};
+        type Context = {{root.user}}::{{name}};
         type Event = Event;
         type Counts = [usize; {{flag_count}}];
 

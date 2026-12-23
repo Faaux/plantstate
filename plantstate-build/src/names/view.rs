@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use plantstate_puml::Trigger;
 use serde::Serialize;
 
-use super::{MachineNames, Scope, payload_path, reserved, resolve_function, snake_case};
+use super::{Callbacks, MachineNames, Scope, payload_path, reserved, snake_case};
 use crate::model::{self, event_name, format_guard};
 
 #[derive(Serialize)]
@@ -29,6 +29,8 @@ struct Event<'src> {
 #[derive(Serialize)]
 pub struct Machine<'src> {
     root_machine: bool,
+    user: String,
+    user_import: String,
     module: String,
     pub path: String,
     pub children: Vec<Machine<'src>>,
@@ -122,7 +124,7 @@ impl<'src> Diagram<'src> {
             })
             .collect();
         let payloads = names.scope.allocate("payloads".into());
-        let root = Machine::new(diagram, &diagram.root, names, diagram.name.into(), None, 1);
+        let root = Machine::new(diagram, &diagram.root, names, diagram.name.into(), None);
         Self {
             name: diagram.name,
             version: env!("CARGO_PKG_VERSION"),
@@ -141,11 +143,19 @@ impl<'src> Machine<'src> {
         machine: &model::Machine<'src>,
         mut names: MachineNames,
         path: String,
-        source: Option<&model::State>,
-        depth: usize,
+        parent: Option<(&model::State, Callbacks)>,
     ) -> Self {
-        let state = match source {
-            Some(source) => State::new(diagram, source, names.ty, depth),
+        let user = names.scope.allocate("user".into());
+        let callbacks = Callbacks {
+            user: &user,
+            depth: parent.map_or(1, |(_, scope)| scope.depth + 1),
+        };
+        let user_import = match parent {
+            Some((_, scope)) if scope.user != user => format!("{} as {user}", scope.user),
+            _ => user.clone(),
+        };
+        let state = match parent {
+            Some((source, _)) => State::new(diagram, source, names.ty, callbacks),
             None => State {
                 ty: names.ty,
                 ..State::default()
@@ -174,11 +184,10 @@ impl<'src> Machine<'src> {
                         child,
                         child_names,
                         child_path,
-                        Some(source),
-                        depth + 1,
+                        Some((source, callbacks)),
                     ));
                 } else if let Some(ty) = names.markers.remove(source.name) {
-                    variant.leaf = Some(State::new(diagram, source, ty, depth));
+                    variant.leaf = Some(State::new(diagram, source, ty, callbacks));
                 }
                 variants.push(variant);
             }
@@ -195,12 +204,14 @@ impl<'src> Machine<'src> {
                 visit: variants
                     .iter()
                     .any(|v| v.composite.is_some() || v.leaf.is_some()),
-                dispatch: dispatch(diagram, region, &variants, depth),
+                dispatch: dispatch(diagram, region, &variants, callbacks),
                 variants,
             });
         }
         Self {
-            root_machine: depth == 1,
+            root_machine: parent.is_none(),
+            user,
+            user_import,
             module: names.module,
             path,
             children,
@@ -218,7 +229,12 @@ fn variant<'a, 'src>(variants: &'a [Variant<'src>], name: &str) -> &'a Variant<'
 }
 
 impl State {
-    fn new(diagram: &model::Diagram, state: &model::State, ty: String, depth: usize) -> Self {
+    fn new(
+        diagram: &model::Diagram,
+        state: &model::State,
+        ty: String,
+        callbacks: Callbacks,
+    ) -> Self {
         let behaviors = |items: &[model::Behavior]| {
             items
                 .iter()
@@ -226,8 +242,8 @@ impl State {
                     condition: item
                         .guard
                         .as_ref()
-                        .map(|guard| condition(guard, "event", depth)),
-                    actions: actions(&item.actions, depth),
+                        .map(|guard| condition(guard, "event", callbacks)),
+                    actions: actions(&item.actions, callbacks),
                 })
                 .collect()
         };
@@ -249,7 +265,7 @@ fn dispatch<'src>(
     diagram: &model::Diagram<'src>,
     region: &model::Region<'src>,
     variants: &[Variant<'src>],
-    depth: usize,
+    callbacks: Callbacks,
 ) -> Dispatch<'src> {
     let pattern = |source: &str, trigger| Pattern {
         source: if variant(variants, source).composite.is_some() {
@@ -287,11 +303,11 @@ fn dispatch<'src>(
             condition: transition
                 .guard
                 .as_ref()
-                .map(|guard| condition(guard, argument, depth)),
+                .map(|guard| condition(guard, argument, callbacks)),
             actions: if transition.defers() {
                 Vec::new()
             } else {
-                actions(&transition.actions, depth)
+                actions(&transition.actions, callbacks)
             },
             argument,
             internal: transition.internal,
@@ -332,16 +348,13 @@ fn covers<'src>(
         }
 }
 
-fn condition(guard: &plantstate_puml::Guard, argument: &str, depth: usize) -> String {
+fn condition(guard: &plantstate_puml::Guard, argument: &str, callbacks: Callbacks) -> String {
     format_guard(guard, &|path| {
-        let path = resolve_function(path, depth);
+        let path = callbacks.resolve(path);
         format!("guard({path}, {argument}, frame)")
     })
 }
 
-fn actions(paths: &[&str], depth: usize) -> Vec<String> {
-    paths
-        .iter()
-        .map(|path| resolve_function(path, depth))
-        .collect()
+fn actions(paths: &[&str], callbacks: Callbacks) -> Vec<String> {
+    paths.iter().map(|path| callbacks.resolve(path)).collect()
 }

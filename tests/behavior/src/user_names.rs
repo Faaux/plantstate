@@ -56,6 +56,7 @@ fn state_names_do_not_hide_runtime_or_generated_types() {
     let mut sm = context::Machine::new(Context::default());
     // The composite is accessible from the module that included the machine.
     let _: Option<context::api::Api> = None;
+    let _: Option<context::api::user::User> = None;
     for _ in 0..8 {
         assert_eq!(sm.process_event(Go), plantstate::Outcome::Handled);
     }
