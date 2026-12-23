@@ -3,7 +3,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use crate::support::*;
+use crate::support::fail_on_unhandled;
 
 plantstate::include_machine!(Constructor);
 

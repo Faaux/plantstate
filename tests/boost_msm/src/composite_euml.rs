@@ -2,8 +2,11 @@
 
 use plantstate::Outcome;
 
-use crate::player::*;
-use crate::support::*;
+use crate::player::{
+    CD, CdDetected, DVD, DiskType, EndPause, NextSong, OpenClose, Pause, Play, PreviousSong, Stop,
+    good_disk_format,
+};
+use crate::support::{count_states, fail_on_unhandled};
 use composite_euml::flags::{
     InEmpty, InOpen, InPaused, InPlaying, InRegion2State1, InSong1, InSong2, InSong3, InStopped,
 };

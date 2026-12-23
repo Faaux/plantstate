@@ -4,7 +4,7 @@ use std::mem::take;
 
 use plantstate::Outcome;
 
-use crate::support::*;
+use crate::support::fail_on_unhandled;
 
 plantstate::include_machine!(ConditionallyDeferred);
 plantstate::include_machine!(DeferInSubstate);

@@ -1,6 +1,6 @@
 //! TestDeferAndMessageQueue.cpp
 
-use crate::support::*;
+use crate::support::{count_states, fail_on_unhandled};
 use defer_and_message_queue::flags::{InConnecting, InResolving, InState22};
 
 plantstate::include_machine!(DeferAndMessageQueue);

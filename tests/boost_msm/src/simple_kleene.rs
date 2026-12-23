@@ -1,6 +1,6 @@
 //! SimpleKleene.cpp
 
-use crate::support::*;
+use crate::support::{count_states, fail_on_unhandled};
 
 plantstate::include_machine!(SimpleKleene);
 

@@ -2,7 +2,7 @@
 
 use plantstate::Outcome;
 
-use crate::support::*;
+use crate::support::{count_states, fail_on_unhandled};
 use kleene_deferred::flags::InStateB;
 
 plantstate::include_machine!(KleeneDeferred);

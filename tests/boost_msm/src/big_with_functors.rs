@@ -1,6 +1,6 @@
 //! BigWithFunctors.cpp
 
-use crate::support::*;
+use crate::support::{count_states, fail_on_unhandled};
 use big_with_functors::flags::{InState1, InState12};
 
 plantstate::include_machine!(BigWithFunctors);

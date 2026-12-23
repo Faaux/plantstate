@@ -55,19 +55,34 @@ pub trait Visit<D: Diagram> {
     fn state<S: State<D>>(self, state: &mut S) -> Self::Output;
 }
 
-struct Enter<'a, 'f, D: Diagram>(&'static str, &'a D::Event, &'a mut Frame<'f, D>);
-struct Dispatch<'a, 'f, D: Diagram>(&'a D::Event, &'a mut Frame<'f, D>);
-struct Exit<'a, 'f, D: Diagram>(&'static str, &'a D::Event, &'a mut Frame<'f, D>);
-pub(crate) struct Count<'a>(pub &'a mut [usize]);
+struct Enter<'visit, 'dispatch, D: Diagram> {
+    name: &'static str,
+    event: &'visit D::Event,
+    frame: &'visit mut Frame<'dispatch, D>,
+}
+
+struct Dispatch<'visit, 'dispatch, D: Diagram> {
+    event: &'visit D::Event,
+    frame: &'visit mut Frame<'dispatch, D>,
+}
+
+struct Exit<'visit, 'dispatch, D: Diagram> {
+    name: &'static str,
+    event: &'visit D::Event,
+    frame: &'visit mut Frame<'dispatch, D>,
+}
+
+pub(crate) struct Count<'visit> {
+    pub(crate) flags: &'visit mut [usize],
+}
 
 impl<D: Diagram> Visit<D> for Enter<'_, '_, D> {
     type Output = ();
     fn plain(self) {
-        trace::enter(self.0);
+        trace::enter(self.name);
     }
     fn state<S: State<D>>(self, state: &mut S) {
-        let Enter(name, event, frame) = self;
-        state.enter(name, event, frame);
+        state.enter(self.name, self.event, self.frame);
     }
 }
 
@@ -77,18 +92,17 @@ impl<D: Diagram> Visit<D> for Dispatch<'_, '_, D> {
         Reaction::unhandled()
     }
     fn state<S: State<D>>(self, state: &mut S) -> Reaction {
-        state.dispatch(self.0, self.1)
+        state.dispatch(self.event, self.frame)
     }
 }
 
 impl<D: Diagram> Visit<D> for Exit<'_, '_, D> {
     type Output = ();
     fn plain(self) {
-        trace::exit(self.0);
+        trace::exit(self.name);
     }
     fn state<S: State<D>>(self, state: &mut S) {
-        let Exit(name, event, frame) = self;
-        state.exit(name, event, frame);
+        state.exit(self.name, self.event, self.frame);
     }
 }
 
@@ -97,9 +111,9 @@ impl<D: Diagram> Visit<D> for Count<'_> {
     fn plain(self) {}
     fn state<S: State<D>>(self, state: &mut S) {
         for &index in S::FLAGS {
-            self.0[index] += 1;
+            self.flags[index] += 1;
         }
-        state.regions().count_flags(self.0);
+        state.regions().count_flags(self.flags);
     }
 }
 
@@ -113,15 +127,23 @@ pub trait Region<D: Diagram>: Sized {
     fn dispatch_local(&mut self, event: &D::Event, frame: &mut Frame<'_, D>) -> Reaction;
 
     fn enter(&mut self, event: &D::Event, frame: &mut Frame<'_, D>) {
-        self.active(Enter(self.name(), event, frame));
+        self.active(Enter {
+            name: self.name(),
+            event,
+            frame,
+        });
     }
 
     fn exit(&mut self, event: &D::Event, frame: &mut Frame<'_, D>) {
-        self.active(Exit(self.name(), event, frame));
+        self.active(Exit {
+            name: self.name(),
+            event,
+            frame,
+        });
     }
 
     fn dispatch(&mut self, event: &D::Event, frame: &mut Frame<'_, D>) -> Reaction {
-        let children = self.active(Dispatch(event, frame));
+        let children = self.active(Dispatch { event, frame });
         if children.consumed() {
             return children;
         }
@@ -190,14 +212,14 @@ impl<D: Diagram, P: Regions<D>, R: Region<D>> Regions<D> for (P, &mut R) {
 
     fn count_flags(self, flags: &mut [usize]) {
         self.0.count_flags(flags);
-        self.1.active(Count(flags));
+        self.1.active(Count { flags });
     }
 }
 
 // The event is borrowed separately: a matched payload can outlive a frame reborrow.
-pub struct Frame<'a, D: Diagram> {
-    pub context: &'a mut D::Context,
-    pub callback_context: CallbackContext<'a, D>,
+pub struct Frame<'dispatch, D: Diagram> {
+    pub context: &'dispatch mut D::Context,
+    pub callback_context: CallbackContext<'dispatch, D>,
 }
 
 // A single event can be handled in one region and deferred in another.

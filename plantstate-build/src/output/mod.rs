@@ -41,7 +41,10 @@ pub fn write(diagram: &Diagram) -> io::Result<()> {
 
 fn write_machine(templates: &Handlebars, machine: &Machine, code: String) -> io::Result<()> {
     let path = folder().join(format!("{}.rs", machine.path));
-    fs::create_dir_all(path.parent().unwrap())?;
+    let parent = path
+        .parent()
+        .expect("a generated .rs file has a parent directory");
+    fs::create_dir_all(parent)?;
     fs::write(path, format(&code))?;
     for child in &machine.children {
         let code = templates

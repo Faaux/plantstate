@@ -3,7 +3,8 @@
 mod reserved;
 mod view;
 
-use std::collections::{HashMap, hash_map::Entry};
+use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 
 use crate::GenerationError;
 use crate::model::{self, event_name};

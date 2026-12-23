@@ -11,11 +11,13 @@ const _: () = ::core::assert!(
 #[allow(non_camel_case_types, reason = "state names follow the diagram")]
 pub mod {{root.module}} {
     pub type Machine = ::plantstate::RootMachine<Root>;
-    pub type CallbackContext<'a> = ::plantstate::CallbackContext<'a, Root>;
-    type Frame<'a> = ::plantstate::__generated::v1::Frame<'a, Root>;
+    pub type CallbackContext<'dispatch> = ::plantstate::CallbackContext<'dispatch, Root>;
+    type Frame<'dispatch> = ::plantstate::__generated::v1::Frame<'dispatch, Root>;
 
     {{#if events}}
     mod {{payloads}} {
+        {{!-- The diagram cannot distinguish local event types from prelude types or
+              external crates. Import the caller's scope without forcing a local path. --}}
         use super::super::*;
         {{#each events}}
         pub(super) type {{alias}} = {{path}};

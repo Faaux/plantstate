@@ -99,7 +99,8 @@ impl<'src> Diagram<'src> {
     pub fn new(diagram: &'src model::Diagram<'src>, mut names: MachineNames) -> Self {
         let mut aliases = Scope::default();
         for path in &diagram.events {
-            aliases.reserve(path.split("::").next().unwrap());
+            let first = path.split_once("::").map_or(*path, |(first, _)| first);
+            aliases.reserve(first);
         }
         let events = diagram
             .events

@@ -5,7 +5,7 @@ use std::cell::Cell;
 use plantstate::Outcome;
 
 use crate::player::DiskType;
-use crate::support::*;
+use crate::support::{empty_actions, fail_on_unhandled};
 use only_string_puml::flags::{CDLoaded, InEmpty, InOpen, InPaused, InPlaying, InStopped};
 
 plantstate::include_machine!(OnlyStringPuml);

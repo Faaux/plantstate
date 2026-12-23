@@ -120,11 +120,13 @@ mod tests {
 
     /// Collects what is logged.
     #[derive(Clone, Default)]
-    struct Log(Arc<Mutex<Vec<u8>>>);
+    struct Log {
+        bytes: Arc<Mutex<Vec<u8>>>,
+    }
 
     impl io::Write for Log {
         fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-            self.0.lock().unwrap().write(buf)
+            self.bytes.lock().unwrap().write(buf)
         }
 
         fn flush(&mut self) -> io::Result<()> {
@@ -143,7 +145,7 @@ mod tests {
             .without_time()
             .set_default();
         f();
-        String::from_utf8(log.0.lock().unwrap().clone()).unwrap()
+        String::from_utf8(log.bytes.lock().unwrap().clone()).unwrap()
     }
 
     fn player() -> player::Machine {
