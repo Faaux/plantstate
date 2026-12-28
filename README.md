@@ -192,7 +192,7 @@ An event that two regions defer is stored once, and there is a single queue for 
 
 ## Generated code
 
-`plantstate_build::generate` takes one or more folders and generates the code for every `.puml` file in them. It fails the build if a diagram cannot be parsed or is not valid, for example if a region has no initial state.
+`plantstate_build::generate` takes one or more folders and generates the code for every `.puml` file in them. It fails the build if a diagram cannot be parsed or is not valid, for example if a region has no initial state or a state cannot be reached from it. Guards are not taken into account.
 
 `include_machine!(Player)` includes the code and makes these names available next to the context (name taken from after `@startuml Name` here: `Player`):
 
